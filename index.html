@@ -1,158 +1,181 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pulse Coach</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#1f3a5f">
+<title>Pulse Coach</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#5b3df5">
 <style>
-:root{--bg:#eef2f6;--card:#fff;--ink:#152235;--mute:#5b6b80;--pri:#1f3a5f;--on:#fff;--hr:#c92a4b;color-scheme:light}
-@media(prefers-color-scheme:dark){:root{--bg:#101a29;--card:#1a273a;--ink:#e8eef6;--mute:#9db0c7;--pri:#8fc1ff;--on:#0f1c2e;--hr:#ff7590;color-scheme:dark}}
-body{margin:0;font:16px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--ink);padding:0 14px 90px;max-width:560px;margin:auto}
-h1{font-size:1.5rem}h2{font-size:1.1rem}
+:root{--bg:#f4f3fb;--card:#fff;--ink:#1b1638;--mute:#6b6785;--pri:#5b3df5;--on:#fff;--hot:#e22d6b;--soft:#ece8ff;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#121022;--card:#1d1a33;--ink:#efedfb;--mute:#a7a2c4;--pri:#9d8bff;--on:#14102b;--hot:#ff6b9d;--soft:#2a2548;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:auto;max-width:560px;font:16px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--ink);padding:0 14px 96px}
+h1{font-size:1.6rem;font-weight:800}h2{font-size:1.1rem;margin:0 0 8px}
 section{display:none}section.on{display:block}
-.card{background:var(--card);border-radius:10px;padding:12px;margin:10px 0}
-input,select,textarea,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--mute);border-radius:8px;padding:10px;width:100%;box-sizing:border-box;margin:4px 0}
+.card{background:var(--card);border-radius:18px;padding:14px;margin:12px 0}
+input,select,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--soft);border-radius:12px;padding:11px;width:100%;margin:4px 0}
 button.p{background:var(--pri);color:var(--on);border:0;font-weight:700}
-nav{position:fixed;bottom:0;left:0;right:0;display:flex;gap:2px;background:var(--card);padding:6px}
-nav button{font-size:.8rem;border:0;padding:12px 0}nav button.on{color:var(--pri);font-weight:800;border-bottom:3px solid var(--pri)}
-.row{display:flex;gap:6px}.mute{color:var(--mute);font-size:.9rem}
-#bpm{font-size:4.5rem;font-weight:800;color:var(--hr);text-align:center;font-variant-numeric:tabular-nums}
-svg.fig{display:block;margin:auto;width:180px;height:180px;stroke:var(--pri);stroke-width:5;fill:none;stroke-linecap:round}
-.bar{height:8px;background:var(--pri);border-radius:4px}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.mute{color:var(--mute);font-size:.9rem}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);padding:6px 4px;border-top:1px solid var(--soft)}
+nav button{border:0;margin:0;padding:4px;font-size:.75rem;color:var(--mute);display:flex;flex-direction:column;align-items:center}
+nav button.on{color:var(--pri);font-weight:800;background:var(--soft)}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tile{background:var(--card);border-radius:18px;padding:12px}.tile b{display:block;font-size:1.6rem}.tile svg{color:var(--pri)}
+#bpm{font-size:3rem;font-weight:800;color:var(--hot);text-align:center}
+.stage{background:#fff;border-radius:16px}.stage svg{display:block;width:100%;height:260px}
+.chart{width:100%;height:130px}.chart rect{fill:var(--pri)}.chart text{fill:var(--mute);font-size:9px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{width:auto;margin:0}
 pre{white-space:pre-wrap;font:inherit}
 </style></head><body>
 <h1>Pulse Coach</h1>
 
 <section id="train" class="on">
-<div id="player" class="card" hidden>
-<div id="bpm">--</div><div id="anim"></div><h2 id="pname"></h2><p id="ptime"></p>
+<div id="player" class="card" hidden><h2 id="pname"></h2><div class="stage" id="stage"></div><p id="ptime" style="text-align:center"></p><div id="bpm">--</div>
 <button class="p" onclick="nextStep()">Next exercise</button><button onclick="finish()">Finish and save</button></div>
-<button onclick="connect()">Connect watch</button><p id="status" class="mute">Turn on Heart Rate Push on your Bip 6 first.</p>
+<button onclick="connect()" id="cbtn"></button><p id="status" class="mute">Turn on Heart Rate Push on your Bip 6 first.</p>
 <div id="list"></div>
 <div class="card"><h2>New workout</h2><input id="wname" placeholder="Workout name">
-<textarea id="wsteps" rows="7">warmup: jumping jacks, 60
-warmup: arm circles, 30
-main: squat, 60
-main: push up, 45
-main: plank, 30
-cooldown: hamstring stretch, 45</textarea>
-<p class="mute">One per line: phase: exercise, seconds</p><button class="p" onclick="addW()">Save workout</button></div>
+<div class="row"><select id="phase"><option value="warmup">Warm-up</option><option value="main" selected>Main</option><option value="cooldown">Cooldown</option></select><input id="secs" type="number" value="45" min="5" aria-label="Seconds"></div>
+<p class="mute">Choose phase and seconds, then tap an exercise.</p><div class="chips" id="chips"></div>
+<div class="row"><input id="custom" placeholder="Other exercise"><button style="flex:0 0 80px" onclick="addEx(custom.value);custom.value=''">Add</button></div>
+<div id="draft"></div><div class="stage" id="preview" hidden></div><button class="p" onclick="addW()">Save workout</button></div>
 </section>
 
-<section id="plan"><div class="card"><h2>Schedule a workout</h2><select id="sw"></select>
-<input id="sd" type="datetime-local"><select id="sr"><option value="">Once</option><option value="RRULE:FREQ=WEEKLY">Every week</option></select>
-<button class="p" onclick="addS()">Schedule and add reminder</button>
-<p class="mute">Open the downloaded file in your calendar app and save it, so it can remind you even when this app is closed.</p></div><div id="slist"></div></section>
+<section id="plan"><div class="card"><h2>Schedule a workout</h2><select id="sw"></select><input id="sd" type="datetime-local">
+<select id="sr"><option value="">Once</option><option value="w">Every week</option></select><button class="p" onclick="addS()">Schedule and add reminder</button>
+<p class="mute">Save the event in your calendar so it can remind you.</p></div><div id="slist"></div></section>
 
-<section id="food"><div class="card"><h2>Scan food</h2><input type="file" accept="image/*" capture="environment" id="photo" onchange="scan()">
-<p id="fstat" class="mute">Values are estimates. Check them before saving.</p>
-<div id="fedit" hidden><input id="fname"><label>Calories<input id="fkcal" type="number"></label><label>Protein (g)<input id="fpro" type="number"></label><button class="p" onclick="saveFood()">Save meal</button></div></div><div id="flist"></div></section>
+<section id="food"><div class="card"><h2>Scan food</h2><input type="file" accept="image/*" id="photo" onchange="scan()"><p id="fstat" class="mute">Values are estimates. You can edit them before saving.</p>
+<input id="fname" placeholder="Meal name"><label>Calories<input id="fkcal" type="number"></label><label>Protein (g)<input id="fpro" type="number"></label><button class="p" onclick="saveFood()">Save meal</button></div><div id="flist"></div></section>
 
-<section id="stats"><select id="range" onchange="render()"><option value="1">Today</option><option value="7">This week</option><option value="30">This month</option></select>
-<div id="sum" class="card"></div>
-<div class="card"><button class="p" onclick="coach()">Get AI suggestions</button><pre id="advice"></pre></div></section>
+<section id="stats"><select id="range" onchange="render()"><option value="1">Today</option><option value="7" selected>This week</option><option value="30">This month</option></select>
+<button id="hbtn" onclick="Native.requestHealth()" hidden>Sync steps and calories</button><p id="hstat" class="mute"></p>
+<div id="sum"></div><div class="card"><button class="p" onclick="coach()">Get AI suggestions</button><pre id="advice"></pre></div></section>
 
-<section id="set"><div class="card"><h2>AI key</h2><input id="key" type="password" placeholder="Claude API key">
-<button class="p" onclick="db.key=key.value.trim();save();alert('Key saved on this phone')">Save key</button>
-<p class="mute">From the Claude Console. API use is billed separately from a Claude subscription. Keep this app for yourself.</p></div></section>
-
+<section id="set"><div class="card"><h2>Gemini API key</h2><input id="key" type="password" placeholder="Paste key from Google AI Studio">
+<label>Model<input id="model"></label><button class="p" onclick="db.gkey=key.value.trim()||db.gkey;db.model=model.value.trim();delete db.key;key.value='';save();alert('Saved')">Save settings</button>
+<p class="mute">On the free tier, Google uses what you send to improve its products.</p></div></section>
 <nav></nav>
 <script>
-const $=id=>document.getElementById(id);
-let db={w:[],s:[],f:[],log:[],key:''};
+const $=id=>document.getElementById(id),N=window.Native;
+let db={w:[],s:[],f:[],log:[],gkey:'',model:'',health:{}};
 try{db={...db,...JSON.parse(localStorage.pulse||'{}')}}catch(e){}
 function save(){try{localStorage.pulse=JSON.stringify(db)}catch(e){alert('Could not save on this device')}render()}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-
+const IC={train:'M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12',plan:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',food:'M7 3v18M4 3v6a3 3 0 006 0V3M17 3c-3 2-3 8 0 10v8',stats:'M5 20v-7M12 20V4M19 20v-11',set:'M4 7h16M4 17h16M9 4v6M15 14v6',
+ steps:'M8 4c3 0 3 8 0 8S5 4 8 4zM6 15h4M16 8c3 0 3 8 0 8s-3-8 0-8zM14 19h4',fire:'M12 3c1 5 6 6 6 11a6 6 0 01-12 0c0-3 2-4 3-6 0 3 2 3 2 3s2-3 1-8z',heart:'M12 20S3 14 3 8.5C3 4 9 3 12 7c3-4 9-3 9 1.500C21 14 12 20 12 20z'};
+const icon=k=>`<svg class="i" viewBox="0 0 24 24"><path d="${IC[k]}"/></svg>`;
 [['train','Train'],['plan','Plan'],['food','Food'],['stats','Stats'],['set','Settings']].forEach(([id,t],i)=>{
- const b=document.createElement('button');b.textContent=t;if(!i)b.className='on';
- b.onclick=()=>{document.querySelectorAll('section,nav button').forEach(e=>e.classList.remove('on'));$(id).classList.add('on');b.classList.add('on')};
+ const b=document.createElement('button');b.innerHTML=icon(id)+t;if(!i)b.className='on';
+ b.onclick=()=>{document.querySelectorAll('section,nav button').forEach(e=>e.classList.remove('on'));$(id).classList.add('on');b.classList.add('on');scrollTo(0,0)};
  document.querySelector('nav').append(b)});
+$('cbtn').innerHTML=icon('heart')+' Connect watch';$('model').value=db.model||'gemini-3.5-flash-lite';
 
-/* Stick-figure animations, picked from the exercise name */
-function figure(name){
- const n=name.toLowerCase();
- // [head x,y, body path] for two poses
- const P={
- jack:[[50,18,'M50 26V60L42 92M50 60L58 92M50 34L36 56M50 34L64 56'],[50,18,'M50 26V60L26 90M50 60L74 90M50 34L26 12M50 34L74 12']],
- squat:[[50,16,'M50 24V58L40 74L40 92M50 58L60 74L60 92M50 34L30 40M50 34L70 40'],[50,34,'M50 42V72L28 74L40 92M50 72L72 74L60 92M50 50L24 48M50 50L76 48']],
- push:[[18,42,'M24 48L60 62L92 82M28 50L28 82'],[18,66,'M24 70L60 74L92 82M28 71L42 66L28 82']],
- plank:[[18,56,'M24 62L60 70L92 82M28 63V82H44'],[18,59,'M24 65L60 72L92 82M28 66V82H44']],
- run:[[50,16,'M50 24L48 56L30 70L22 88M48 56L68 66L66 90M50 32L34 44L30 30M50 32L66 44L76 34'],[50,16,'M50 24L48 56L68 66L66 90M48 56L30 70L22 88M50 32L66 44L76 34M50 32L34 44L30 30']],
- arm:[[50,18,'M50 26V60L42 92M50 60L58 92M50 36L20 26M50 36L80 46'],[50,18,'M50 26V60L42 92M50 60L58 92M50 36L20 46M50 36L80 26']],
- stretch:[[50,18,'M50 26V60L44 92M50 60L56 92M50 34L40 8M50 34L60 8'],[72,56,'M66 56L40 52L42 92M40 52L46 92M62 56L60 86']]};
- const k=/jack/.test(n)?'jack':/squat|lunge|sit/.test(n)?'squat':/push|press|burpee/.test(n)?'push':/plank/.test(n)?'plank':/run|jog|knee|walk|march|cycl/.test(n)?'run':/stretch|yoga|cool|toe/.test(n)?'stretch':'arm';
- const [a,b]=P[k];
- const an=(attr,x,y)=>`<animate attributeName="${attr}" values="${x};${y};${x}" dur="${k=='run'?0.7:k=='plank'?3:1.8}s" repeatCount="indefinite"/>`;
- return `<svg class="fig" viewBox="0 0 100 100" role="img" aria-label="${esc(name)}"><circle cx="${a[0]}" cy="${a[1]}" r="7">${an('cx',a[0],b[0])}${an('cy',a[1],b[1])}</circle><path d="${a[2]}">${an('d',a[2],b[2])}</path></svg>`}
+/* Flat character animations. Joints: head, neck, hip, elbow1, hand1, elbow2, hand2, knee1, foot1, knee2, foot2 */
+const P=s=>s.split(' ').map(p=>p.split(',').map(Number));
+const stand='100,32 100,52 100,112 76,78 72,108 124,78 128,108 88,150 84,190 112,150 116,190';
+const M={
+ 'Jumping jacks':[stand,'100,30 100,50 100,110 70,32 82,6 130,32 118,6 74,146 52,188 126,146 148,188'],
+ 'Arm circles':['100,32 100,52 100,112 68,50 36,36 132,50 164,36 88,150 84,190 112,150 116,190','100,32 100,52 100,112 68,62 36,76 132,62 164,76 88,150 84,190 112,150 116,190'],
+ 'Squat':['100,32 100,52 100,112 82,76 92,94 118,76 108,94 86,150 76,190 114,150 124,190','100,62 100,82 100,142 76,100 90,110 124,100 110,110 58,148 70,190 142,148 130,190'],
+ 'Lunge':[stand,'100,54 100,74 100,132 80,102 76,130 120,102 124,130 68,146 60,190 122,176 154,188',1],
+ 'Bicep curl':['100,32 100,52 100,112 78,84 76,116 122,84 124,116 88,150 84,190 112,150 116,190','100,32 100,52 100,112 78,84 70,56 122,84 130,56 88,150 84,190 112,150 116,190',1],
+ 'Shoulder press':['100,32 100,52 100,112 66,72 70,44 134,72 130,44 88,150 84,190 112,150 116,190','100,32 100,52 100,112 76,30 84,4 124,30 116,4 88,150 84,190 112,150 116,190',1],
+ 'Push up':['40,118 62,128 118,148 62,156 62,186 68,156 70,186 148,164 176,184 148,166 180,184','40,154 62,162 118,170 88,156 62,186 92,158 70,186 148,176 176,184 148,178 180,184'],
+ 'Plank':['38,134 60,144 118,158 60,184 34,186 66,184 40,186 150,172 178,186 150,174 182,186','38,138 60,148 118,162 60,184 34,186 66,184 40,186 150,174 178,186 150,176 182,186'],
+ 'Crunch':['36,176 56,176 108,184 52,160 34,164 60,162 42,166 138,146 156,186 142,148 162,186','62,132 72,148 108,184 90,142 70,128 96,146 76,132 138,146 156,186 142,148 162,186'],
+ 'Running':['108,32 104,52 96,110 80,70 92,92 124,76 142,62 130,128 116,170 80,146 46,158','108,32 104,52 96,110 124,76 142,62 80,70 92,92 80,146 46,158 130,128 116,170'],
+ 'Hamstring stretch':[stand,'124,128 112,116 90,104 122,148 122,176 116,148 114,178 92,148 90,190 104,148 104,190']};
+function match(n){n=n.toLowerCase();const t=[[/jack/,'Jumping jacks'],[/squat/,'Squat'],[/lunge/,'Lunge'],[/curl/,'Bicep curl'],[/shoulder|overhead/,'Shoulder press'],[/push|bench|burpee/,'Push up'],[/plank/,'Plank'],[/crunch|sit.?up|abs/,'Crunch'],[/run|jog|walk|march|knee|cycl/,'Running'],[/stretch|cool|toe|yoga/,'Hamstring stretch']].find(([r])=>r.test(n));return t?t[1]:n.includes('arm')?'Arm circles':null}
+const stages={};
+function animate(id,name){
+ const key=match(name),el=$(id);el.hidden=false;
+ if(!key){delete stages[id];el.innerHTML='<p style="color:#555;text-align:center;padding:20px">No animation for this exercise yet</p>';return}
+ el.innerHTML='<svg viewBox="0 -10 200 212" role="img"></svg>';el.firstChild.setAttribute('aria-label',name);
+ stages[id]={a:P(M[key][0]),b:P(M[key][1]),bell:M[key][2],speed:key=='Running'?600:key=='Plank'?3000:1800}}
+function body(j,bell){
+ const [h,n,hp,e1,w1,e2,w2,k1,f1,k2,f2]=j,L=(p,c,w)=>`<polyline points="${p.map(q=>q.join()).join(' ')}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+ const mid=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],skin='#e8ad83',db=w=>L([[w[0]-10,w[1]],[w[0]+10,w[1]]],'#777',4)+L([[w[0]-11,w[1]-7],[w[0]-11,w[1]+7]],'#222',6)+L([[w[0]+11,w[1]-7],[w[0]+11,w[1]+7]],'#222',6);
+ return '<ellipse cx="100" cy="194" rx="80" ry="6" fill="#ddd"/>'+
+ L([hp,k2,f2],skin,13)+L([hp,mid(hp,k2,.75)],'#2b2170',17)+L([n,e2,w2],skin,10)+
+ L([mid(n,hp,.15),mid(n,hp,.85)],'#5b3df5',30)+L([hp,k1,f1],skin,13)+L([hp,mid(hp,k1,.75)],'#392c8f',18)+
+ L([f1,f1],'#222',15)+L([f2,f2],'#222',15)+L([n,e1,w1],skin,10)+
+ `<circle cx="${h[0]}" cy="${h[1]}" r="14" fill="${skin}"/><path d="M${h[0]-14} ${h[1]-2}q2-19 26-13q5 5 1 10q-12-6-27 3z" fill="#3a2418"/>`+(bell?db(w1)+db(w2):'')}
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+(function loop(ms){for(const id in stages){const s=stages[id],el=$(id);if(!el.offsetParent)continue;const t=still?0:(1-Math.cos(ms/s.speed*2*Math.PI))/2;
+ el.firstChild.innerHTML=body(s.a.map((p,i)=>[p[0]+(s.b[i][0]-p[0])*t,p[1]+(s.b[i][1]-p[1])*t]),s.bell)}requestAnimationFrame(loop)})(0);
 
-function addW(){
- const steps=$('wsteps').value.split('\n').map(l=>{const m=l.match(/^\s*(warmup|main|cooldown)\s*:\s*(.+?)\s*,\s*(\d+)\s*$/i);return m&&{phase:m[1].toLowerCase(),name:m[2],sec:+m[3]}});
- const lines=$('wsteps').value.split('\n').filter(l=>l.trim()).length, ok=steps.filter(Boolean);
- if(!$('wname').value.trim()||!ok.length||ok.length<lines)return alert('Add a name, and write each line like: main: squat, 60');
- db.w.push({name:$('wname').value.trim(),steps:ok});$('wname').value='';save()}
+let draft=[];
+Object.keys(M).forEach(n=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>addEx(n);$('chips').append(b)});
+function addEx(name){const sec=+$('secs').value;if(!name.trim()||!(sec>0))return alert('Enter an exercise and seconds.');draft.push({phase:$('phase').value,name:name.trim(),sec});animate('preview',name);showDraft()}
+function showDraft(){$('draft').innerHTML=draft.map((s,i)=>`<div class="row"><span>${esc(s.phase)}: ${esc(s.name)}, ${s.sec} s</span><button style="flex:0 0 90px" onclick="draft.splice(${i},1);showDraft()">Remove</button></div>`).join('')}
+function addW(){const name=$('wname').value.trim();if(!name||!draft.length)return alert('Add a name and at least one exercise.');
+ const order={warmup:0,main:1,cooldown:2};db.w.push({name,steps:draft.sort((a,b)=>order[a.phase]-order[b.phase])});draft=[];$('wname').value='';$('preview').hidden=true;showDraft();save()}
 
 let run=null,timer,lock;
 async function start(i){
  if(run&&!confirm('Stop the current workout without saving?'))return;
  clearInterval(timer);run={w:db.w[i],i:0,began:Date.now(),hr:[]};$('player').hidden=false;show();
  timer=setInterval(()=>{const left=run.end-Date.now();if(left<=0){navigator.vibrate?.(400);nextStep()}else tick(left)},500);
- try{lock=await navigator.wakeLock.request('screen')}catch(e){}
- scrollTo(0,0)}
+ N?N.keepAwake(true):navigator.wakeLock?.request('screen').then(l=>lock=l,()=>{});scrollTo(0,0)}
 function tick(ms){$('ptime').textContent=run.w.steps[run.i].phase+', '+Math.ceil(ms/1000)+' s left'}
-function show(){const s=run.w.steps[run.i];run.end=Date.now()+s.sec*1000;$('pname').textContent=s.name;$('anim').innerHTML=figure(s.name);tick(s.sec*1000)}
+function show(){const s=run.w.steps[run.i];run.end=Date.now()+s.sec*1000;$('pname').textContent=s.name;animate('stage',s.name);tick(s.sec*1000)}
 function nextStep(){if(!run)return;if(++run.i>=run.w.steps.length)return finish();show()}
-function finish(){
- if(!run)return;clearInterval(timer);lock?.release();
- const h=run.hr;db.log.push({t:Date.now(),name:run.w.name,min:Math.round((Date.now()-run.began)/6000)/10,avg:h.length?Math.round(h.reduce((a,b)=>a+b)/h.length):0,max:h.reduce((a,b)=>Math.max(a,b),0)});
+function finish(){if(!run)return;clearInterval(timer);lock?.release();N?.keepAwake(false);const h=run.hr;
+ db.log.push({t:Date.now(),name:run.w.name,min:Math.round((Date.now()-run.began)/6000)/10,avg:h.length?Math.round(h.reduce((a,b)=>a+b)/h.length):0,max:h.reduce((a,b)=>Math.max(a,b),0)});
  run=null;$('player').hidden=true;save();alert('Workout saved')}
 
+window.onHR=bpm=>{$('bpm').textContent=bpm;$('status').textContent='Heart rate: '+bpm+' bpm';if(run)run.hr.push(bpm)};
+window.onWatch=m=>{$('status').textContent=m};
 async function connect(){
- if(!navigator.bluetooth)return $('status').textContent='Open this app in Chrome on Android over https.';
- try{
-  const d=await navigator.bluetooth.requestDevice({filters:[{services:['heart_rate']}]});
-  const g=await d.gatt.connect(), c=await (await g.getPrimaryService('heart_rate')).getCharacteristic('heart_rate_measurement');
-  c.addEventListener('characteristicvaluechanged',e=>{const v=e.target.value,bpm=v.getUint8(0)&1?v.getUint16(1,true):v.getUint8(1);if(!bpm)return;$('bpm').textContent=bpm;$('status').textContent='Heart rate: '+bpm+' bpm';if(run)run.hr.push(bpm)});
-  await c.startNotifications();$('status').textContent='Watch connected';
-  d.addEventListener('gattserverdisconnected',()=>{$('bpm').textContent='--';$('status').textContent='Watch disconnected. Tap Connect watch.'});
- }catch(e){$('status').textContent='Not connected: '+e.message}}
+ if(N)return N.connectWatch();
+ if(!navigator.bluetooth)return onWatch('Open this app in Chrome on Android.');
+ try{const d=await navigator.bluetooth.requestDevice({filters:[{services:['heart_rate']}]});
+  const g=await d.gatt.connect(),c=await(await g.getPrimaryService('heart_rate')).getCharacteristic('heart_rate_measurement');
+  c.addEventListener('characteristicvaluechanged',e=>{const v=e.target.value,b=v.getUint8(0)&1?v.getUint16(1,true):v.getUint8(1);if(b)onHR(b)});
+  await c.startNotifications();onWatch('Watch connected');
+  d.addEventListener('gattserverdisconnected',()=>{$('bpm').textContent='--';onWatch('Watch disconnected')})
+ }catch(e){onWatch('Not connected: '+e.message)}}
 
-function addS(){
- const w=$('sw').value,d=$('sd').value;if(!w||!d)return alert('Save a workout first, then pick a date and time.');
- const at=new Date(d),f=x=>x.toISOString().replace(/[-:]|\.\d{3}/g,''),rr=$('sr').value;
- const local=d.replace(/[-:]/g,'')+'00';
- const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//PulseCoach//EN','BEGIN:VEVENT','UID:'+Date.now()+'@pulse','DTSTAMP:'+f(new Date()),rr?'DTSTART:'+local:'DTSTART:'+f(at),'DURATION:PT45M',rr,'SUMMARY:Workout: '+w.replace(/[,;\\]/g,' '),'BEGIN:VALARM','TRIGGER:-PT15M','ACTION:DISPLAY','DESCRIPTION:Workout soon','END:VALARM','END:VEVENT','END:VCALENDAR'].filter(Boolean).join('\r\n');
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));a.download='workout.ics';a.click();
- db.s.push({w,d,rr});save()}
+window.onHealth=(json,msg)=>{if(json){Object.assign(db.health,JSON.parse(json));save()}$('hstat').textContent=msg};
+if(N){$('hbtn').hidden=false;N.readHealth()}else $('hstat').textContent='Steps and calories burned need the Android app.';
 
-async function ai(content){
- if(!db.key)throw Error('Add your API key in Settings first.');
- const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':db.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:'claude-sonnet-5-6',max_tokens:4000,messages:[{role:'user',content}]})});
+function addS(){const w=$('sw').value,d=$('sd').value;if(!w||!d)return alert('Save a workout first, then pick a date and time.');
+ const at=new Date(d),weekly=!!$('sr').value;
+ if(N)N.addToCalendar('Workout: '+w,String(+at),weekly);else{
+  const local=d.replace(/[-:]/g,'')+'00',stamp=new Date().toISOString().replace(/[-:]|\.\d{3}/g,'');
+  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//PulseCoach//EN','BEGIN:VEVENT','UID:'+Date.now()+'@pulse','DTSTAMP:'+stamp,'DTSTART:'+local,'DURATION:PT45M',weekly?'RRULE:FREQ=WEEKLY':'','SUMMARY:Workout: '+w.replace(/[,;\\]/g,' '),'BEGIN:VALARM','TRIGGER:-PT15M','ACTION:DISPLAY','DESCRIPTION:Workout soon','END:VALARM','END:VEVENT','END:VCALENDAR'].filter(Boolean).join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));a.download='workout.ics';a.click()}
+ db.s.push({w,d,rr:weekly?'w':''});save()}
+
+async function ai(parts){
+ if(!db.gkey)throw Error('Add your Gemini API key in Settings first.');
+ const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(db.model||'gemini-3.5-flash-lite')}:generateContent`,{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':db.gkey},body:JSON.stringify({contents:[{parts}]})});
  const j=await r.json();if(!r.ok)throw Error(j.error?.message||'AI request failed');
- return j.content.filter(c=>c.type=='text').map(c=>c.text).join('')}
-
-async function scan(){
- const file=$('photo').files[0];if(!file)return;$('fstat').textContent='Analysing…';$('fedit').hidden=true;
- try{
-  const img=await createImageBitmap(file),k=Math.min(1,1024/Math.max(img.width,img.height)),c=document.createElement('canvas');
-  c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-  const out=await ai([{type:'image',source:{type:'base64',media_type:'image/jpeg',data:c.toDataURL('image/jpeg',.85).split(',')[1]}},{type:'text',text:'Estimate the food in this photo. Reply with only JSON: {"name":string,"kcal":number,"protein":number} for the whole portion shown. If there is no food, use name "".'}]);
+ const out=j.candidates?.[0]?.content?.parts?.filter(p=>!p.thought).map(p=>p.text||'').join('');if(!out)throw Error('No answer. Try again.');return out}
+async function scan(){const file=$('photo').files[0];if(!file)return;$('fstat').textContent='Analysing…';
+ try{const img=await createImageBitmap(file),k=Math.min(1,1024/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  const out=await ai([{inline_data:{mime_type:'image/jpeg',data:c.toDataURL('image/jpeg',.85).split(',')[1]}},{text:'Estimate the food in this photo. Reply with only JSON: {"name":string,"kcal":number,"protein":number} for the whole portion shown. If there is no food, use name "".'}]);
   const x=JSON.parse(out.match(/\{[\s\S]*\}/)[0]);if(!x.name)throw Error('No food found. Try another photo.');
-  $('fname').value=x.name;$('fkcal').value=x.kcal;$('fpro').value=x.protein;$('fedit').hidden=false;$('fstat').textContent='Estimate ready. Edit if the portion is different.';
- }catch(e){$('fstat').textContent=e.message}}
-function saveFood(){db.f.push({t:Date.now(),name:$('fname').value,kcal:+$('fkcal').value,p:+$('fpro').value});$('fedit').hidden=true;$('photo').value='';save()}
+  $('fname').value=x.name;$('fkcal').value=x.kcal;$('fpro').value=x.protein;$('fstat').textContent='Estimate ready. Check the portion, then save.'}catch(e){$('fstat').textContent=e.message}}
+function saveFood(){if(!$('fname').value)return alert('Enter a meal name.');db.f.push({t:Date.now(),name:$('fname').value,kcal:+$('fkcal').value,p:+$('fpro').value});['fname','fkcal','fpro','photo'].forEach(i=>$(i).value='');save()}
+async function coach(){$('advice').textContent='Thinking…';
+ try{const t=Date.now()-30*864e5;$('advice').textContent=await ai([{text:'Review my last 30 days of workouts, meals, steps and calories burned, then give 3 short, safe suggestions in plain text. Logs may be incomplete. '+JSON.stringify({workouts:db.log.filter(x=>x.t>t),meals:db.f.filter(x=>x.t>t),health:db.health})}])}catch(e){$('advice').textContent=e.message}}
 
-function since(days){const d=new Date();d.setHours(0,0,0,0);if(days==7)d.setDate(d.getDate()-(d.getDay()+6)%7);if(days==30)d.setDate(1);return +d}
-async function coach(){
- $('advice').textContent='Thinking…';
- try{$('advice').textContent=await ai('Review my last 30 days of workouts (min, avg and max heart rate) and logged meals, then give 3 short, safe suggestions in plain text. Meal logs may be incomplete. '+JSON.stringify({workouts:db.log.filter(x=>x.t>Date.now()-30*864e5),meals:db.f.filter(x=>x.t>Date.now()-30*864e5)}))}
- catch(e){$('advice').textContent=e.message}}
-
+const dkey=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+function chart(title,days,vals){const max=Math.max(1,...vals),w=320/days.length,every=days.length>10?5:1;
+ return `<div class="card"><h2>${title}</h2><span class="mute">Highest day: ${Math.round(max==1&&!vals.some(Boolean)?0:max)}</span><svg class="chart" viewBox="0 0 320 130">`+vals.map((v,i)=>`<rect x="${i*w+w*.15}" y="${110-v/max*105}" width="${w*.7}" height="${v/max*105}" rx="3"/>`+(i%every?'':`<text x="${i*w+w/2}" y="124" text-anchor="middle">${days[i].getDate()}</text>`)).join('')+'</svg></div>'}
+function stats(){const r=+$('range').value,now=new Date();now.setHours(0,0,0,0);
+ const count=r==1?1:r==7?(now.getDay()+6)%7+1:now.getDate();
+ const days=Array.from({length:count},(_,i)=>{const d=new Date(now);d.setDate(d.getDate()-count+1+i);return d}),keys=days.map(dkey);
+ const per=(list,f)=>keys.map(k=>list.filter(x=>dkey(new Date(x.t))==k).reduce((n,x)=>n+x[f],0));
+ const mins=per(db.log,'min'),kc=per(db.f,'kcal'),pr=per(db.f,'p'),st=keys.map(k=>db.health[k]?.steps||0),bu=keys.map(k=>db.health[k]?.kcal||0),sum=a=>Math.round(a.reduce((x,y)=>x+y,0)).toLocaleString();
+ const tile=(i,v,l)=>`<div class="tile">${icon(i)}<b>${v}</b><span class="mute">${l}</span></div>`;
+ const L=db.log.filter(x=>keys.includes(dkey(new Date(x.t))));
+ return `<div class="tiles">${tile('steps',sum(st),'steps')}${tile('fire',sum(bu),'kcal burned')}${tile('train',sum(mins),'workout minutes')}${tile('food',sum(kc),'kcal eaten')}</div><p>${sum(pr)} g protein logged</p>`+
+ (count>1?chart('Workout minutes',days,mins)+chart('Steps',days,st)+chart('Calories burned',days,bu)+chart('Calories eaten',days,kc)+chart('Protein (g)',days,pr):'')+
+ L.map(x=>`<div class="card">${esc(x.name)}<br><span class="mute">${new Date(x.t).toLocaleDateString()}, ${x.min} min${x.avg?`, average ${x.avg} and max ${x.max} bpm`:''}</span></div>`).join('')}
 function render(){
- $('list').innerHTML=db.w.map((w,i)=>`<div class="card"><h2>${esc(w.name)}</h2><p class="mute">${esc(w.steps.map(s=>s.name).join(', '))}</p><button class="p" onclick="start(${i})">Start workout</button></div>`).join('')||'<p>No workouts yet. Save the sample below to try it.</p>';
+ $('list').innerHTML=db.w.map((w,i)=>`<div class="card"><h2>${esc(w.name)}</h2><p class="mute">${esc(w.steps.map(s=>s.name).join(', '))}</p><div class="row"><button class="p" onclick="start(${i})">Start workout</button><button style="flex:0 0 90px" onclick="if(confirm('Delete this workout?')){db.w.splice(${i},1);save()}">Delete</button></div></div>`).join('')||'<p>No workouts yet. Create one below.</p>';
  $('sw').innerHTML=db.w.map(w=>`<option>${esc(w.name)}</option>`).join('');
- $('slist').innerHTML=db.s.map(s=>`<div class="card">${esc(s.w)}<br>${new Date(s.d).toLocaleString()} ${s.rr?'(weekly)':''}</div>`).join('');
- $('flist').innerHTML=db.f.slice(-10).reverse().map(f=>`<div class="card">${esc(f.name)}: ${+f.kcal} kcal, ${+f.p} g protein</div>`).join('');
- const t=since(+$('range').value),L=db.log.filter(x=>x.t>=t),F=db.f.filter(x=>x.t>=t),sum=(a,k)=>Math.round(a.reduce((n,x)=>n+x[k],0));
- const top=Math.max(1,...L.map(x=>x.min));
- $('sum').innerHTML=`<p>${L.length} workouts, ${sum(L,'min')} minutes<br>${sum(F,'kcal')} kcal and ${sum(F,'p')} g protein logged</p>`+L.map(x=>`<p class="mute">${new Date(x.t).toLocaleDateString()} ${esc(x.name)}: ${x.min} min${x.avg?`, avg ${x.avg}, max ${x.max} bpm`:''}</p><div class="bar" style="width:${x.min/top*100}%"></div>`).join('')}
+ $('slist').innerHTML=db.s.map(s=>`<div class="card">${esc(s.w)}<br><span class="mute">${new Date(s.d).toLocaleString()} ${s.rr?'(weekly)':''}</span></div>`).join('');
+ $('flist').innerHTML=db.f.slice(-10).reverse().map(f=>`<div class="card">${esc(f.name)}<br><span class="mute">${+f.kcal} kcal, ${+f.p} g protein</span></div>`).join('');
+ $('sum').innerHTML=stats()}
 render();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(!N&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
