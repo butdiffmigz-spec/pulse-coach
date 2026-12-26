@@ -21,19 +21,43 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .chart{width:100%;height:130px}.chart rect{fill:var(--pri)}.chart text{fill:var(--mute);font-size:9px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{width:auto;margin:0}
 pre{white-space:pre-wrap;font:inherit}
+
+body{padding-bottom:110px;background:radial-gradient(120% 50% at 100% 0,var(--soft),transparent),var(--bg);background-attachment:fixed}
+section.on{animation:in .3s ease-out}@keyframes in{from{opacity:0;transform:translateY(10px)}}
+.card,.tile{border-radius:22px;box-shadow:0 8px 24px #1b163814}
+button{transition:transform .12s}button:active{transform:scale(.96)}
+button.p{background:linear-gradient(110deg,#5b3df5,#c0309a);color:#fff}
+nav{left:12px;right:12px;bottom:14px;max-width:536px;margin:auto;border:0;border-radius:32px;padding:7px;gap:2px;background:#181430f2;box-shadow:0 12px 32px #0007;z-index:5}
+nav button{flex:1;flex-direction:row;justify-content:center;gap:6px;height:48px;border-radius:26px;background:none;color:#b9b4d8;font-size:.85rem;transition:flex .25s,background .25s}
+nav button span{display:none}nav button.on{flex:2.2;background:linear-gradient(110deg,#5b3df5,#c0309a);color:#fff}nav button.on span{display:inline}
+.hero{display:flex;align-items:center;gap:8px;background:linear-gradient(135deg,#4527d8,#a8288c);color:#fff;border-radius:28px;padding:18px;margin:8px 0;overflow:hidden}
+.hero>div:first-child{flex:1}.hero h2{font-size:1.5rem;line-height:1.2}.hero button{background:#fff;color:#2b1a8f;border:0;font-weight:800;border-radius:30px;width:auto;padding:10px 22px}
+.ring{width:108px;height:108px;flex:none;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#ffd166 var(--v),#ffffff33 0)}
+.ring div{width:86px;height:86px;border-radius:50%;background:#4f27bd;display:grid;place-content:center;text-align:center;font-size:.75rem}.ring b{font-size:1.25rem}
+.work{padding:0;overflow:hidden}.work .body{padding:14px}
+.photo{position:relative;height:170px;background:linear-gradient(135deg,#4527d8,#a8288c)}
+.photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:swap 2.4s infinite}.photo img+img{animation-delay:-1.2s}
+@keyframes swap{0%,40%{opacity:1}50%,90%{opacity:0}}
+.photo h2{position:absolute;left:0;right:0;bottom:0;margin:0;padding:30px 14px 10px;color:#fff;background:linear-gradient(transparent,#000c)}
+#player{position:fixed;inset:0;z-index:10;margin:auto;max-width:560px;overflow:auto;background:var(--bg);border-radius:0;padding:16px}
+#player[hidden]{display:none}#prog{height:8px;border-radius:8px;background:var(--soft);overflow:hidden}#prog i{display:block;height:100%;background:linear-gradient(90deg,#5b3df5,#e22d6b);transition:width .4s}
+#ptime{font-size:1.5rem;font-weight:800}
+summary{font-weight:800;font-size:1.1rem;cursor:pointer}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.photo img+img{display:none}}
 </style></head><body>
 <h1>Pulse Coach</h1>
 
 <section id="train" class="on">
-<div id="player" class="card" hidden><h2 id="pname"></h2><div class="stage" id="stage"></div><p id="ptime" style="text-align:center"></p><div id="bpm">--</div>
-<button class="p" onclick="nextStep()">Next exercise</button><button onclick="finish()">Finish and save</button></div>
+<div id="hero"></div>
+<div id="player" class="card" hidden><div id="prog"><i></i></div><p class="mute" id="pcount"></p><h2 id="pname"></h2><div class="stage" id="stage"></div><p id="ptime" style="text-align:center"></p><div id="bpm">--</div>
+<p class="mute" id="pstatus" style="text-align:center"></p><button onclick="connect()">Connect watch</button><button class="p" onclick="nextStep()">Next exercise</button><button onclick="finish()">Finish and save</button></div>
 <button onclick="connect()" id="cbtn"></button><p id="status" class="mute">Turn on Heart Rate Push on your Bip 6 first.</p>
-<div id="list"></div>
-<div class="card"><h2>New workout</h2><input id="wname" placeholder="Workout name">
+<button class="p" id="planbtn" onclick="loadPlan()">Add my 3-day plan</button><div id="list"></div>
+<details class="card"><summary>Create your own workout</summary><input id="wname" placeholder="Workout name">
 <div class="row"><select id="phase"><option value="warmup">Warm-up</option><option value="main" selected>Main</option><option value="cooldown">Cooldown</option></select><input id="secs" type="number" value="45" min="5" aria-label="Seconds"></div>
 <p class="mute">Choose phase and seconds, then tap an exercise.</p><div class="chips" id="chips"></div>
 <div class="row"><input id="custom" placeholder="Other exercise"><button style="flex:0 0 80px" onclick="addEx(custom.value);custom.value=''">Add</button></div>
-<div id="draft"></div><div class="stage" id="preview" hidden></div><button class="p" onclick="addW()">Save workout</button></div>
+<div id="draft"></div><div class="stage" id="preview" hidden></div><button class="p" onclick="addW()">Save workout</button></details>
 </section>
 
 <section id="plan"><div class="card"><h2>Schedule a workout</h2><select id="sw"></select><input id="sd" type="datetime-local">
@@ -59,11 +83,11 @@ let db={w:[],s:[],f:[],log:[],gkey:'',model:'',health:{}};
 try{db={...db,...JSON.parse(localStorage.pulse||'{}')}}catch(e){}
 function save(){try{localStorage.pulse=JSON.stringify(db)}catch(e){alert('Could not save on this device')}render()}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const IC={train:'M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12',plan:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',food:'M7 3v18M4 3v6a3 3 0 006 0V3M17 3c-3 2-3 8 0 10v8',stats:'M5 20v-7M12 20V4M19 20v-11',set:'M4 7h16M4 17h16M9 4v6M15 14v6',
+const IC={home:'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',train:'M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12',plan:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',food:'M7 3v18M4 3v6a3 3 0 006 0V3M17 3c-3 2-3 8 0 10v8',stats:'M5 20v-7M12 20V4M19 20v-11',set:'M4 7h16M4 17h16M9 4v6M15 14v6',
  steps:'M8 4c3 0 3 8 0 8S5 4 8 4zM6 15h4M16 8c3 0 3 8 0 8s-3-8 0-8zM14 19h4',fire:'M12 3c1 5 6 6 6 11a6 6 0 01-12 0c0-3 2-4 3-6 0 3 2 3 2 3s2-3 1-8z',heart:'M12 20S3 14 3 8.5C3 4 9 3 12 7c3-4 9-3 9 1.500C21 14 12 20 12 20z'};
 const icon=k=>`<svg class="i" viewBox="0 0 24 24"><path d="${IC[k]}"/></svg>`;
-[['train','Train'],['plan','Plan'],['food','Food'],['stats','Stats'],['set','Settings']].forEach(([id,t],i)=>{
- const b=document.createElement('button');b.innerHTML=icon(id)+t;if(!i)b.className='on';
+[['train','Home'],['plan','Plan'],['food','Food'],['stats','Stats'],['set','Settings']].forEach(([id,t],i)=>{
+ const b=document.createElement('button');b.innerHTML=icon(id=='train'?'home':id)+'<span>'+t+'</span>';b.setAttribute('aria-label',t);if(!i)b.className='on';
  b.onclick=()=>{document.querySelectorAll('section,nav button').forEach(e=>e.classList.remove('on'));$(id).classList.add('on');b.classList.add('on');if(id!='food')stopCam();scrollTo(0,0)};
  document.querySelector('nav').append(b)});
 $('cbtn').innerHTML=icon('heart')+' Connect watch';$('model').value=db.model||'gemini-3.5-flash-lite';
@@ -83,19 +107,26 @@ const M={
  'Crunch':['36,176 56,176 108,184 52,160 34,164 60,162 42,166 138,146 156,186 142,148 162,186','62,132 72,148 108,184 90,142 70,128 96,146 76,132 138,146 156,186 142,148 162,186'],
  'Running':['108,32 104,52 96,110 80,70 92,92 124,76 142,62 130,128 116,170 80,146 46,158','108,32 104,52 96,110 124,76 142,62 80,70 92,92 80,146 46,158 130,128 116,170'],
  'Hamstring stretch':[stand,'124,128 112,116 90,104 122,148 122,176 116,148 114,178 92,148 90,190 104,148 104,190']};
-function match(n){n=n.toLowerCase().trim().replace(/-/g,' ').replace(/s$/,'');
+function match(n){n=n.toLowerCase().trim().replace(/-/g,' ').replace(/([^s])s$/,'$1');
  const alias={'jumping jack':'Jumping jacks','arm circle':'Arm circles','squat':'Squat','lunge':'Lunge','bicep curl':'Bicep curl','shoulder press':'Shoulder press','push up':'Push up','pushup':'Push up','plank':'Plank','crunch':'Crunch','running':'Running','run':'Running','jog':'Running','hamstring stretch':'Hamstring stretch'};
  return alias[n]||null}
 const DB='https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/';
 let library;
 const words=t=>t.toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean).map(w=>w.replace(/s$/,''));
+const find=name=>{const q=words(name),sq=t=>words(t).join('');return q.length?library.filter(x=>x.images?.length&&(sq(x.name).includes(q.join(''))||q.every(w=>words(x.name).includes(w)))).sort((a,b)=>a.name.length-b.name.length)[0]:null};
+async function photos(){try{library=library||await(await fetch(DB+'dist/exercises.json')).json()}catch(e){return}
+ document.querySelectorAll('.photo[data-q]').forEach(el=>{const hit=find(el.dataset.q);el.removeAttribute('data-q');if(hit)el.insertAdjacentHTML('afterbegin',hit.images.slice(0,2).map(u=>`<img src="${DB}exercises/${encodeURI(u)}" alt="" onerror="this.remove()">`).join(''))})}
+function hero(){const day=new Date().getDay(),names=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+ let i=-1,when=0;for(;when<7&&i<0;when++)i=db.w.findIndex(w=>w.name.startsWith(names[(day+when)%7]+':'));
+ const label=i<0?'Ready to train?':when==1?'Today':'Next: '+names[(day+when-1)%7];if(i<0&&db.w.length)i=0;
+ const st=db.health[dkey(new Date())]?.steps||0;
+ $('hero').innerHTML=`<div class="hero"><div><span>${label}</span><h2>${i<0?'Add your first workout':esc(db.w[i].name.replace(/^\w+day: /,''))}</h2>${i<0?'':`<button onclick="start(${i})">Start now</button>`}</div><div class="ring" style="--v:${Math.min(100,st/80)}%"><div><b>${st.toLocaleString()}</b>of 8,000 steps</div></div></div>`}
 async function online(id,name){
  const el=$(id),fail=t=>el.innerHTML=`<p style="color:#555;text-align:center;padding:20px">${t}</p>`;
  el.dataset.want=name;fail('Searching for '+esc(name)+'…');
  try{library=library||await(await fetch(DB+'dist/exercises.json')).json()}catch(e){if(el.dataset.want==name)fail('Could not search. Check your internet.');return}
  if(el.dataset.want!=name)return;
- const q=words(name),squash=t=>words(t).join('');
- const hit=library.filter(x=>x.images?.length&&(squash(x.name).includes(q.join(''))||q.every(w=>words(x.name).includes(w)))).sort((a,b)=>a.name.length-b.name.length)[0];
+ const q=words(name),hit=find(name);
  if(!q.length||!hit)return fail('No match found. Try another name for this exercise.');
  el.innerHTML=hit.images.slice(0,2).map((u,i)=>`<img src="${DB}exercises/${encodeURI(u)}" alt="${esc(hit.name)}" style="width:100%;height:230px;object-fit:contain${i?';display:none':''}">`).join('')+`<p style="color:#555;text-align:center;margin:0;padding:6px">Showing: ${esc(hit.name)}</p>`}
 if(!matchMedia('(prefers-reduced-motion:reduce)').matches)setInterval(()=>document.querySelectorAll('.stage').forEach(el=>{const m=el.querySelectorAll('img');if(m.length==2){const first=m[0].style.display=='none';m[0].style.display=first?'':'none';m[1].style.display=first?'none':''}}),900);
@@ -125,21 +156,78 @@ function showDraft(){$('draft').innerHTML=draft.map((s,i)=>`<div class="row"><sp
 function addW(){const name=$('wname').value.trim();if(!name||!draft.length)return alert('Add a name and at least one exercise.');
  const order={warmup:0,main:1,cooldown:2};db.w.push({name,steps:draft.sort((a,b)=>order[a.phase]-order[b.phase])});draft=[];$('wname').value='';$('preview').hidden=true;showDraft();save()}
 
+/* 3-day plan. Each row: name | reps text, or seconds | library search name */
+function loadPlan(){
+ const rows=(phase,t)=>t.trim().split('\n').map(l=>{const [name,v,q]=l.split('|');return{phase,name,...(/^\d+$/.test(v)?{sec:+v}:{sec:0,reps:v}),...(q&&{q})}});
+ const warm=`Jump rope|120|Rope Jumping
+Arm circles|15 forward and 15 backward
+Bodyweight squats|15 reps|squat
+Hip rotations|10 each side|Standing Hip Circles
+Light push-ups|5–10 reps|push up`;
+ const iso='rest 60–90 s',big='rest 90–120 s',core='rest 45–60 s';
+ const days=[['Monday: Full body A',`Barbell squat|3 × 8–12, ${big}|Barbell Squat
+Floor press|4 × 8–12, ${big}|Dumbbell Floor Press
+Bent-over barbell row|3 × 8–12, ${big}|Bent Over Barbell Row
+Standing shoulder press|3 × 8–12, ${big}|shoulder press
+Dumbbell bicep curl|3 × 10–15, ${iso}|bicep curl
+Overhead triceps extension|3 × 10–15, ${iso}|Standing Dumbbell Triceps Extension
+Plank|3 × 30–60 s, ${core}`,`Slow walking|60
+Chest stretch, 30 s each side|60|Chest And Front Of Shoulder Stretch
+Shoulder stretch, 30 s each arm|60|Shoulder Stretch
+Triceps stretch, 30 s each arm|60|Triceps Stretch
+Quad stretch, 30 s each leg|60|Quad Stretch
+Hamstring stretch, 30 s each leg|60|hamstring stretch
+Child's pose|45
+Deep breathing|60`],
+ ['Wednesday: Full body B',`Romanian deadlift|3 × 8–12, ${big}
+Bulgarian split squat or reverse lunge|3 × 8–10 each leg, ${big}|Split Squat with Dumbbells
+One-arm dumbbell row|3 × 10–12 each arm, ${big}|One-Arm Dumbbell Row
+Push-ups|3 × 8–15, ${big}
+Dumbbell lateral raise|3 × 12–15, ${iso}|Side Lateral Raise
+Hammer curl|3 × 10–15, ${iso}|Hammer Curls
+Ab roller|3 × 5–10, ${core}`,`Slow walking|60
+Hip flexor stretch, 30 s each side|60|Kneeling Hip Flexor
+Hamstring stretch, 30 s each leg|60|hamstring stretch
+Figure-4 glute stretch, 30 s each side|60
+Lat stretch, 30 s each side|60
+Chest stretch|30|Chest And Front Of Shoulder Stretch
+Shoulder stretch, 30 s each arm|60|Shoulder Stretch
+Cobra pose|30
+Deep breathing|60`],
+ ['Friday: Full body C',`Goblet squat|3 × 12–15, ${big}
+Floor press|3 × 10–12, ${big}|Dumbbell Floor Press
+Bent-over row|3 × 10–12, ${big}|Bent Over Barbell Row
+Romanian deadlift|3 × 10, ${big}
+Arnold press or shoulder press|3 × 10–12, ${big}|Arnold Dumbbell Press
+Bicep curl|3 × 12, ${iso}
+Triceps extension|3 × 12, ${iso}|Standing Dumbbell Triceps Extension
+Sit-ups|3 × 15–20, ${core}|crunch
+Optional jump rope finisher|5 rounds: 30 s jump, 30 s rest|Rope Jumping`,`Slow walking|90
+Calf stretch, 30 s each leg|60|Calf Stretch
+Quad stretch, 30 s each leg|60|Quad Stretch
+Hamstring stretch, 30 s each leg|60|hamstring stretch
+Figure-4 glute stretch, 30 s each side|60
+Chest stretch|30|Chest And Front Of Shoulder Stretch
+Shoulder stretch, 30 s each arm|60|Shoulder Stretch
+Child's pose|45
+Cobra pose|30
+Deep breathing|60`]];
+ days.forEach(([name,main,cool])=>db.w.push({name,steps:[...rows('warmup',warm),...rows('main',main),...rows('cooldown',cool)]}));save()}
 let run=null,timer,lock;
 async function start(i){
  if(run&&!confirm('Stop the current workout without saving?'))return;
  clearInterval(timer);run={w:db.w[i],i:0,began:Date.now(),hr:[]};$('player').hidden=false;show();
  timer=setInterval(()=>{const left=run.end-Date.now();if(left<=0){navigator.vibrate?.(400);nextStep()}else tick(left)},500);
  N?N.keepAwake(true):navigator.wakeLock?.request('screen').then(l=>lock=l,()=>{});scrollTo(0,0)}
-function tick(ms){$('ptime').textContent=run.w.steps[run.i].phase+', '+Math.ceil(ms/1000)+' s left'}
-function show(){const s=run.w.steps[run.i];run.end=Date.now()+s.sec*1000;$('pname').textContent=s.name;animate('stage',s.name);tick(s.sec*1000)}
+function tick(ms){const s=run.w.steps[run.i];$('ptime').textContent=s.phase+', '+(s.sec?Math.ceil(ms/1000)+' s left':s.reps)}
+function show(){const s=run.w.steps[run.i];run.end=s.sec?Date.now()+s.sec*1000:Infinity;$('pname').textContent=s.name;animate('stage',s.q||s.name);$('pcount').textContent=`Exercise ${run.i+1} of ${run.w.steps.length}`;$('prog').firstChild.style.width=(run.i+1)/run.w.steps.length*100+'%';$('player').scrollTop=0;tick(s.sec*1000)}
 function nextStep(){if(!run)return;if(++run.i>=run.w.steps.length)return finish();show()}
 function finish(){if(!run)return;clearInterval(timer);lock?.release();N?.keepAwake(false);const h=run.hr;
  db.log.push({t:Date.now(),name:run.w.name,min:Math.round((Date.now()-run.began)/6000)/10,avg:h.length?Math.round(h.reduce((a,b)=>a+b)/h.length):0,max:h.reduce((a,b)=>Math.max(a,b),0)});
  run=null;$('player').hidden=true;save();alert('Workout saved')}
 
-window.onHR=bpm=>{$('bpm').textContent=bpm;$('status').textContent='Heart rate: '+bpm+' bpm';if(run)run.hr.push(bpm)};
-window.onWatch=m=>{$('status').textContent=m};
+window.onHR=bpm=>{$('bpm').textContent=bpm;$('pstatus').textContent=$('status').textContent='Heart rate: '+bpm+' bpm';if(run)run.hr.push(bpm)};
+window.onWatch=m=>{$('status').textContent=$('pstatus').textContent=m};
 async function connect(){
  if(N)return N.connectWatch();
  if(!navigator.bluetooth)return onWatch('Open this app in Chrome on Android.');
@@ -214,8 +302,10 @@ function stats(){const r=+$('range').value,now=new Date();now.setHours(0,0,0,0);
  (count>1?chart('Workout minutes',days,mins)+chart('Steps',days,st)+chart('Calories burned',days,bu)+chart('Calories eaten',days,kc)+chart('Protein (g)',days,pr):'')+
  L.map(x=>`<div class="card">${esc(x.name)}<br><span class="mute">${new Date(x.t).toLocaleDateString()}, ${x.min} min${x.avg?`, average ${x.avg} and max ${x.max} bpm`:''}</span></div>`).join('')}
 function render(){
- $('list').innerHTML=db.w.map((w,i)=>`<div class="card"><h2>${esc(w.name)}</h2><p class="mute">${esc(w.steps.map(s=>s.name).join(', '))}</p><div class="row"><button class="p" onclick="start(${i})">Start workout</button><button style="flex:0 0 90px" onclick="if(confirm('Delete this workout?')){db.w.splice(${i},1);save()}">Delete</button></div></div>`).join('')||'<p>No workouts yet. Create one below.</p>';
- $('sw').innerHTML=db.w.map(w=>`<option>${esc(w.name)}</option>`).join('');
+ $('list').innerHTML=db.w.map((w,i)=>{const m=w.steps.find(x=>x.phase=='main')||w.steps[0];return `<div class="card work"><div class="photo" data-q="${esc(m.q||m.name)}"><h2>${esc(w.name)}</h2></div><div class="body"><p class="mute">${w.steps.length} exercises: ${esc(w.steps.filter(x=>x.phase=='main').map(x=>x.name).join(', '))}</p><div class="row"><button class="p" onclick="start(${i})">Start workout</button><button style="flex:0 0 90px" onclick="if(confirm('Delete this workout?')){db.w.splice(${i},1);save()}">Delete</button></div></div></div>`}).join('')||'<p>No workouts yet. Add your plan or create one below.</p>';
+ hero();photos();
+ $('sw').innerHTML=db.w.map(w=>`<option>${esc(w.name)}</option>`).join('')||'<option value="">Save a workout in Train first</option>';
+ $('planbtn').hidden=db.w.some(w=>w.name.startsWith('Monday: '));
  $('slist').innerHTML=db.s.map(s=>`<div class="card">${esc(s.w)}<br><span class="mute">${new Date(s.d).toLocaleString()} ${s.rr?'(weekly)':''}</span></div>`).join('');
  $('flist').innerHTML=db.f.slice(-10).reverse().map(f=>`<div class="card">${esc(f.name)}<br><span class="mute">${+f.kcal} kcal, ${+f.p} g protein</span></div>`).join('');
  $('sum').innerHTML=stats()}
