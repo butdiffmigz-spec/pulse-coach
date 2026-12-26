@@ -40,7 +40,9 @@ pre{white-space:pre-wrap;font:inherit}
 <select id="sr"><option value="">Once</option><option value="w">Every week</option></select><button class="p" onclick="addS()">Schedule and add reminder</button>
 <p class="mute">Save the event in your calendar so it can remind you.</p></div><div id="slist"></div></section>
 
-<section id="food"><div class="card"><h2>Scan food</h2><input type="file" accept="image/*" id="photo" onchange="scan()"><p id="fstat" class="mute">Values are estimates. You can edit them before saving.</p>
+<section id="food"><div class="card"><h2>Scan food</h2><video id="video" playsinline muted hidden style="width:100%;border-radius:16px"></video>
+<button class="p" id="cam" onclick="toggleCam()">Start live scan</button>
+<label class="mute">Or pick a photo<input type="file" accept="image/*" id="photo" onchange="scan()"></label><p id="fstat" class="mute">Values are estimates. You can edit them before saving.</p>
 <input id="fname" placeholder="Meal name"><label>Calories<input id="fkcal" type="number"></label><label>Protein (g)<input id="fpro" type="number"></label><button class="p" onclick="saveFood()">Save meal</button></div><div id="flist"></div></section>
 
 <section id="stats"><select id="range" onchange="render()"><option value="1">Today</option><option value="7" selected>This week</option><option value="30">This month</option></select>
@@ -62,7 +64,7 @@ const IC={train:'M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12',plan:'M4 6h16v14H4zM4 10h
 const icon=k=>`<svg class="i" viewBox="0 0 24 24"><path d="${IC[k]}"/></svg>`;
 [['train','Train'],['plan','Plan'],['food','Food'],['stats','Stats'],['set','Settings']].forEach(([id,t],i)=>{
  const b=document.createElement('button');b.innerHTML=icon(id)+t;if(!i)b.className='on';
- b.onclick=()=>{document.querySelectorAll('section,nav button').forEach(e=>e.classList.remove('on'));$(id).classList.add('on');b.classList.add('on');scrollTo(0,0)};
+ b.onclick=()=>{document.querySelectorAll('section,nav button').forEach(e=>e.classList.remove('on'));$(id).classList.add('on');b.classList.add('on');if(id!='food')stopCam();scrollTo(0,0)};
  document.querySelector('nav').append(b)});
 $('cbtn').innerHTML=icon('heart')+' Connect watch';$('model').value=db.model||'gemini-3.5-flash-lite';
 
@@ -81,11 +83,27 @@ const M={
  'Crunch':['36,176 56,176 108,184 52,160 34,164 60,162 42,166 138,146 156,186 142,148 162,186','62,132 72,148 108,184 90,142 70,128 96,146 76,132 138,146 156,186 142,148 162,186'],
  'Running':['108,32 104,52 96,110 80,70 92,92 124,76 142,62 130,128 116,170 80,146 46,158','108,32 104,52 96,110 124,76 142,62 80,70 92,92 80,146 46,158 130,128 116,170'],
  'Hamstring stretch':[stand,'124,128 112,116 90,104 122,148 122,176 116,148 114,178 92,148 90,190 104,148 104,190']};
-function match(n){n=n.toLowerCase();const t=[[/jack/,'Jumping jacks'],[/squat/,'Squat'],[/lunge/,'Lunge'],[/curl/,'Bicep curl'],[/shoulder|overhead/,'Shoulder press'],[/push|bench|burpee/,'Push up'],[/plank/,'Plank'],[/crunch|sit.?up|abs/,'Crunch'],[/run|jog|walk|march|knee|cycl/,'Running'],[/stretch|cool|toe|yoga/,'Hamstring stretch']].find(([r])=>r.test(n));return t?t[1]:n.includes('arm')?'Arm circles':null}
+function match(n){n=n.toLowerCase().trim().replace(/-/g,' ').replace(/s$/,'');
+ const alias={'jumping jack':'Jumping jacks','arm circle':'Arm circles','squat':'Squat','lunge':'Lunge','bicep curl':'Bicep curl','shoulder press':'Shoulder press','push up':'Push up','pushup':'Push up','plank':'Plank','crunch':'Crunch','running':'Running','run':'Running','jog':'Running','hamstring stretch':'Hamstring stretch'};
+ return alias[n]||null}
+const DB='https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/';
+let library;
+const words=t=>t.toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean).map(w=>w.replace(/s$/,''));
+async function online(id,name){
+ const el=$(id),fail=t=>el.innerHTML=`<p style="color:#555;text-align:center;padding:20px">${t}</p>`;
+ el.dataset.want=name;fail('Searching for '+esc(name)+'…');
+ try{library=library||await(await fetch(DB+'dist/exercises.json')).json()}catch(e){if(el.dataset.want==name)fail('Could not search. Check your internet.');return}
+ if(el.dataset.want!=name)return;
+ const q=words(name),squash=t=>words(t).join('');
+ const hit=library.filter(x=>x.images?.length&&(squash(x.name).includes(q.join(''))||q.every(w=>words(x.name).includes(w)))).sort((a,b)=>a.name.length-b.name.length)[0];
+ if(!q.length||!hit)return fail('No match found. Try another name for this exercise.');
+ el.innerHTML=hit.images.slice(0,2).map((u,i)=>`<img src="${DB}exercises/${encodeURI(u)}" alt="${esc(hit.name)}" style="width:100%;height:230px;object-fit:contain${i?';display:none':''}">`).join('')+`<p style="color:#555;text-align:center;margin:0;padding:6px">Showing: ${esc(hit.name)}</p>`}
+if(!matchMedia('(prefers-reduced-motion:reduce)').matches)setInterval(()=>document.querySelectorAll('.stage').forEach(el=>{const m=el.querySelectorAll('img');if(m.length==2){const first=m[0].style.display=='none';m[0].style.display=first?'':'none';m[1].style.display=first?'none':''}}),900);
 const stages={};
 function animate(id,name){
  const key=match(name),el=$(id);el.hidden=false;
- if(!key){delete stages[id];el.innerHTML='<p style="color:#555;text-align:center;padding:20px">No animation for this exercise yet</p>';return}
+ if(!key){delete stages[id];online(id,name);return}
+ delete el.dataset.want;
  el.innerHTML='<svg viewBox="0 -10 200 212" role="img"></svg>';el.firstChild.setAttribute('aria-label',name);
  stages[id]={a:P(M[key][0]),b:P(M[key][1]),bell:M[key][2],speed:key=='Running'?600:key=='Plank'?3000:1800}}
 function body(j,bell){
@@ -148,12 +166,37 @@ async function ai(parts){
  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(db.model||'gemini-3.5-flash-lite')}:generateContent`,{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':db.gkey},body:JSON.stringify({contents:[{parts}]})});
  const j=await r.json();if(!r.ok)throw Error(j.error?.message||'AI request failed');
  const out=j.candidates?.[0]?.content?.parts?.filter(p=>!p.thought).map(p=>p.text||'').join('');if(!out)throw Error('No answer. Try again.');return out}
-async function scan(){const file=$('photo').files[0];if(!file)return;$('fstat').textContent='Analysing…';
- try{const img=await createImageBitmap(file),k=Math.min(1,1024/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-  const out=await ai([{inline_data:{mime_type:'image/jpeg',data:c.toDataURL('image/jpeg',.85).split(',')[1]}},{text:'Estimate the food in this photo. Reply with only JSON: {"name":string,"kcal":number,"protein":number} for the whole portion shown. If there is no food, use name "".'}]);
-  const x=JSON.parse(out.match(/\{[\s\S]*\}/)[0]);if(!x.name)throw Error('No food found. Try another photo.');
-  $('fname').value=x.name;$('fkcal').value=x.kcal;$('fpro').value=x.protein;$('fstat').textContent='Estimate ready. Check the portion, then save.'}catch(e){$('fstat').textContent=e.message}}
-function saveFood(){if(!$('fname').value)return alert('Enter a meal name.');db.f.push({t:Date.now(),name:$('fname').value,kcal:+$('fkcal').value,p:+$('fpro').value});['fname','fkcal','fpro','photo'].forEach(i=>$(i).value='');save()}
+async function estimate(source,w,h){
+ const k=Math.min(1,768/Math.max(w,h)),c=document.createElement('canvas');c.width=w*k;c.height=h*k;c.getContext('2d').drawImage(source,0,0,c.width,c.height);
+ const out=await ai([{inline_data:{mime_type:'image/jpeg',data:c.toDataURL('image/jpeg',.8).split(',')[1]}},{text:'Estimate the food in this photo. Reply with only JSON: {"name":string,"kcal":number,"protein":number} for the whole portion shown. If there is no food, use name "".'}]);
+ return JSON.parse(out.match(/\{[\s\S]*\}/)[0])}
+function fill(x){$('fname').value=x.name;$('fkcal').value=x.kcal;$('fpro').value=x.protein}
+async function scan(){const file=$('photo').files[0];if(!file)return;stopCam();$('fstat').textContent='Analysing…';
+ try{const img=await createImageBitmap(file),x=await estimate(img,img.width,img.height);if(!x.name)throw Error('No food found. Try another photo.');
+  fill(x);$('fstat').textContent='Estimate ready. Check the portion, then save.'}catch(e){$('fstat').textContent=e.message}}
+
+/* Live scan: one frame every 7 seconds, at most 10 per session, to stay inside the free limits */
+let stream,camTimer,session=0;
+function stopCam(msg){session++;clearTimeout(camTimer);stream?.getTracks().forEach(t=>t.stop());stream=null;$('video').hidden=true;$('cam').textContent='Start live scan';if(typeof msg=='string')$('fstat').textContent=msg}
+async function toggleCam(){
+ if(stream)return stopCam('Camera stopped.');
+ if(!db.gkey)return $('fstat').textContent='Add your Gemini API key in Settings first.';
+ const me=++session;$('fstat').textContent='Opening camera…';
+ try{const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+  if(me!=session)return st.getTracks().forEach(t=>t.stop());
+  stream=st;const v=$('video');v.srcObject=st;v.hidden=false;await v.play();$('cam').textContent='Stop camera';$('fstat').textContent='Point at your food and hold still.';
+  let n=0;
+  const tick=async()=>{if(me!=session)return;n++;
+   try{const x=await estimate(v,v.videoWidth,v.videoHeight);if(me!=session)return;
+    if(x.name){fill(x);$('fstat').textContent=`${x.name}: about ${x.kcal} kcal, ${x.protein} g protein`}else $('fstat').textContent='No food seen yet.'}
+   catch(e){if(me==session)stopCam(e.message);return}
+   if(n>=10)return stopCam('Scan paused. '+$('fstat').textContent);
+   camTimer=setTimeout(tick,7000)};
+  camTimer=setTimeout(tick,1500);
+ }catch(e){stopCam('Camera not available: '+e.message)}}
+['fname','fkcal','fpro'].forEach(i=>$(i).addEventListener('focus',()=>stream&&stopCam('Camera stopped so you can edit.')));
+document.addEventListener('visibilitychange',()=>document.hidden&&stopCam());
+function saveFood(){if(!$('fname').value)return alert('Enter a meal name.');stopCam();db.f.push({t:Date.now(),name:$('fname').value,kcal:+$('fkcal').value,p:+$('fpro').value});['fname','fkcal','fpro','photo'].forEach(i=>$(i).value='');save()}
 async function coach(){$('advice').textContent='Thinking…';
  try{const t=Date.now()-30*864e5;$('advice').textContent=await ai([{text:'Review my last 30 days of workouts, meals, steps and calories burned, then give 3 short, safe suggestions in plain text. Logs may be incomplete. '+JSON.stringify({workouts:db.log.filter(x=>x.t>t),meals:db.f.filter(x=>x.t>t),health:db.health})}])}catch(e){$('advice').textContent=e.message}}
 
