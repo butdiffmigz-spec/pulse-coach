@@ -57,6 +57,10 @@ dialog{border:0;border-radius:28px;padding:24px;width:min(86vw,340px);background
 dialog[open]{animation:pop .25s ease-out}@keyframes pop{from{opacity:0;transform:scale(.85)}}dialog::backdrop{background:#0b0820b0}
 #dicon{width:64px;height:64px;margin:auto;border-radius:50%;display:grid;place-items:center;font-size:2rem;font-weight:800;color:#fff}
 .switch{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0}.switch input{width:26px;height:26px;flex:none;accent-color:#5b3df5}
+#scanner{position:relative;overflow:hidden;border-radius:22px;background:#000}#video{display:block;width:100%;min-height:320px;object-fit:cover}
+#frame{position:absolute;inset:18px 18px 110px;border:3px solid #7dffb2aa;border-radius:18px}
+#frame i{position:absolute;left:0;right:0;height:3px;background:#7dffb2;box-shadow:0 0 18px 6px #7dffb299;animation:scanline 2s ease-in-out infinite alternate}@keyframes scanline{from{top:4%}to{top:94%}}
+#result{position:absolute;left:10px;right:10px;bottom:10px;background:#100c24e0;color:#fff;border-radius:16px;padding:12px;text-align:center}#result b{display:block;font-size:1.15rem}#result span{display:inline-block;margin:6px 4px 0;padding:4px 12px;border-radius:20px;background:#ffffff22}
 </style></head><body>
 <h1>Pulse Coach</h1>
 
@@ -82,7 +86,7 @@ dialog[open]{animation:pop .25s ease-out}@keyframes pop{from{opacity:0;transform
 <select id="sr"><option value="">Once</option><option value="w">Every week</option></select><button class="p" onclick="addS()">Schedule and add reminder</button>
 <p class="mute">Save the event in your calendar so it can remind you.</p></div><div id="slist"></div></section>
 
-<section id="food"><div class="card"><h2>Scan food</h2><video id="video" playsinline muted hidden style="width:100%;border-radius:16px"></video>
+<section id="food"><div class="card"><h2>Scan food</h2><div id="scanner" hidden><video id="video" playsinline muted></video><div id="frame"><i></i></div><div id="result">Scanning…</div></div>
 <button class="p" id="cam" onclick="toggleCam()">Start live scan</button>
 <label class="mute">Or pick a photo<input type="file" accept="image/*" id="photo" onchange="scan()"></label><p id="fstat" class="mute">Values are estimates. You can edit them before saving.</p>
 <input id="fname" placeholder="Meal name"><label>Calories<input id="fkcal" type="number"></label><label>Protein (g)<input id="fpro" type="number"></label><button class="p" onclick="saveFood()">Save meal</button></div><div id="flist"></div></section>
@@ -245,19 +249,28 @@ Cobra pose|30
 Deep breathing|60`]];
  days.forEach(([name,main,cool])=>db.w.push({name,steps:[...rows('warmup',warm),...rows('main',main),...rows('cooldown',cool)]}));save()}
 let run=null,timer,lock;
+async function removeLog(t){if(await ask('Delete this saved workout from your stats?')){db.log=db.log.filter(x=>x.t!==t);save()}}
 async function removeW(i){if(await ask('Delete this workout?')){db.w.splice(i,1);save()}}
+let audio;
+function unlockAudio(){try{audio=audio||new AudioContext();audio.resume()}catch(e){}}
+function ring(){navigator.vibrate?.([300,150,300]);if(!audio)return;const t=audio.currentTime;
+ [0,.25,.5,1,1.25,1.5].forEach(d=>{const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=1046;g.gain.setValueAtTime(.5,t+d);g.gain.exponentialRampToValueAtTime(.001,t+d+.2);o.connect(g).connect(audio.destination);o.start(t+d);o.stop(t+d+.22)})}
+function toggleTimer(){unlockAudio();const s=run.w.steps[run.i],running=isFinite(run.end);
+ if(running){run.left=Math.max(0,run.end-Date.now());run.end=Infinity;tick(run.left)}else{run.end=Date.now()+(run.left||s.sec*1000);tick(run.end-Date.now())}
+ $('timerbtn').textContent=running?'Resume':'Pause'}
 async function start(i){
+ unlockAudio();
  if(run&&!await ask('Stop the current workout without saving?'))return;
  clearInterval(timer);run={w:db.w[i],i:0,began:Date.now(),hr:[]};$('player').hidden=false;show();
- timer=setInterval(()=>{const left=run.end-Date.now();if(left>0)return tick(left);navigator.vibrate?.(400);if(run.rest||db.auto)return nextStep();tick(0);run.end=Infinity},500);
+ timer=setInterval(()=>{const left=run.end-Date.now();if(!isFinite(left))return;if(left>0)return tick(left);ring();if(run.rest||db.auto)return nextStep();tick(0);run.end=Infinity;run.left=0;$('timerbtn').textContent='Start again'},500);
  N?N.keepAwake(true):navigator.wakeLock?.request('screen').then(l=>lock=l,()=>{});scrollTo(0,0)}
 const box=(v,l,cls='')=>`<div class="box ${cls}"><b>${esc(v)}</b><span>${l}</span></div>`;
 function tick(ms){const el=$('clock');if(!el)return;const t=isFinite(ms)?Math.ceil(ms/1000):0;el.textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0')}
 function boxes(s){
- if(s.sec){$('boxes').innerHTML='<div class="box wide time"><b id="clock"></b><span>Time left</span></div>';return}
+ if(s.sec){$('boxes').innerHTML='<div class="box wide time"><b id="clock"></b><span>Time left</span><button class="p" id="timerbtn" onclick="toggleTimer()">Start timer</button></div>';return}
  const m=s.reps.match(/^(\d+) × ([\d–]+)( s)?( each \w+)?, rest (.+)$/);
  $('boxes').innerHTML=m?box(m[1],'Sets')+box(m[2],(m[3]?'Seconds':'Reps')+(m[4]||''))+box(m[5].replace(/ s$/,''),'Rest, seconds'):box(s.reps,'Target','wide')}
-function show(){const s=run.w.steps[run.i];run.rest=false;$('adjust').hidden=true;$('nextbtn').textContent='Next exercise';run.end=s.sec?Date.now()+s.sec*1000:Infinity;$('pname').textContent=s.name;animate('stage',s.q||s.name);boxes(s);document.querySelectorAll('#phases span').forEach(e=>e.classList.toggle('on',e.dataset.p==s.phase));$('pcount').textContent=`Exercise ${run.i+1} of ${run.w.steps.length}`;$('prog').firstChild.style.width=(run.i+1)/run.w.steps.length*100+'%';$('player').scrollTop=0;tick(s.sec*1000)}
+function show(){const s=run.w.steps[run.i];run.rest=false;$('adjust').hidden=true;$('nextbtn').textContent='Next exercise';run.end=Infinity;run.left=0;$('pname').textContent=s.name;animate('stage',s.q||s.name);boxes(s);document.querySelectorAll('#phases span').forEach(e=>e.classList.toggle('on',e.dataset.p==s.phase));$('pcount').textContent=`Exercise ${run.i+1} of ${run.w.steps.length}`;$('prog').firstChild.style.width=(run.i+1)/run.w.steps.length*100+'%';$('player').scrollTop=0;tick(s.sec*1000)}
 function nextStep(){if(!run)return;if(run.rest)return show();const was=run.w.steps[run.i].phase;if(++run.i>=run.w.steps.length)return finish();
  const next=run.w.steps[run.i],sec=next.phase!='main'?0:was=='warmup'?db.restW:was=='main'?db.restM:0;db.restOn&&sec>0?rest(sec):show()}
 function rest(sec){const s=run.w.steps[run.i];run.rest=true;run.end=Date.now()+sec*1000;$('pname').textContent='Rest';animate('stage',s.q||s.name);
@@ -306,18 +319,18 @@ async function scan(){const file=$('photo').files[0];if(!file)return;stopCam();$
 
 /* Live scan: one frame every 7 seconds, at most 10 per session, to stay inside the free limits */
 let stream,camTimer,session=0;
-function stopCam(msg){session++;clearTimeout(camTimer);stream?.getTracks().forEach(t=>t.stop());stream=null;$('video').hidden=true;$('cam').textContent='Start live scan';if(typeof msg=='string')$('fstat').textContent=msg}
+function stopCam(msg){session++;clearTimeout(camTimer);stream?.getTracks().forEach(t=>t.stop());stream=null;$('scanner').hidden=true;$('cam').textContent='Start live scan';if(typeof msg=='string')$('fstat').textContent=msg}
 async function toggleCam(){
  if(stream)return stopCam('Camera stopped.');
  if(!db.gkey)return $('fstat').textContent='Add your Gemini API key in Settings first.';
  const me=++session;$('fstat').textContent='Opening camera…';
  try{const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
   if(me!=session)return st.getTracks().forEach(t=>t.stop());
-  stream=st;const v=$('video');v.srcObject=st;v.hidden=false;await v.play();$('cam').textContent='Stop camera';$('fstat').textContent='Point at your food and hold still.';
+  stream=st;const v=$('video');v.srcObject=st;$('scanner').hidden=false;$('result').textContent='Scanning…';await v.play();$('cam').textContent='Stop camera';$('fstat').textContent='Point at your food and hold still.';
   let n=0;
   const tick=async()=>{if(me!=session)return;n++;
    try{const x=await estimate(v,v.videoWidth,v.videoHeight);if(me!=session)return;
-    if(x.name){fill(x);$('fstat').textContent=`${x.name}: about ${x.kcal} kcal, ${x.protein} g protein`}else $('fstat').textContent='No food seen yet.'}
+    if(x.name){fill(x);$('fstat').textContent=`${x.name}: about ${x.kcal} kcal, ${x.protein} g protein`;$('result').innerHTML=`<b>${esc(x.name)}</b><span>${esc(x.kcal)} kcal</span><span>${esc(x.protein)} g protein</span>`}else{$('fstat').textContent='No food seen yet.';$('result').textContent='Scanning… point at your food'}}
    catch(e){if(me==session)stopCam(e.message);return}
    if(n>=10)return stopCam('Scan paused. '+$('fstat').textContent);
    camTimer=setTimeout(tick,7000)};
@@ -341,7 +354,7 @@ function stats(){const r=+$('range').value,now=new Date();now.setHours(0,0,0,0);
  const L=db.log.filter(x=>keys.includes(dkey(new Date(x.t))));
  return `<div class="tiles">${tile('steps',sum(st),'steps')}${tile('fire',sum(bu),'kcal burned')}${tile('train',sum(mins),'workout minutes')}${tile('food',sum(kc),'kcal eaten')}</div><p>${sum(pr)} g protein logged</p>`+
  (count>1?chart('Workout minutes',days,mins)+chart('Steps',days,st)+chart('Calories burned',days,bu)+chart('Calories eaten',days,kc)+chart('Protein (g)',days,pr):'')+
- L.map(x=>`<div class="card">${esc(x.name)}<br><span class="mute">${new Date(x.t).toLocaleDateString()}, ${x.min} min${x.avg?`, average ${x.avg} and max ${x.max} bpm`:''}</span></div>`).join('')}
+ L.map(x=>`<div class="card">${esc(x.name)}<br><span class="mute">${new Date(x.t).toLocaleDateString()}, ${x.min} min${x.avg?`, average ${x.avg} and max ${x.max} bpm`:''}</span><button onclick="removeLog(${+x.t})">Delete this record</button></div>`).join('')}
 function render(){
  $('list').innerHTML=db.w.map((w,i)=>{const m=w.steps.find(x=>x.phase=='main')||w.steps[0];return `<div class="card work"><div class="photo" data-q="${esc(m.q||m.name)}"><h2>${esc(w.name)}</h2></div><div class="body"><p class="mute">${w.steps.length} exercises: ${esc(w.steps.filter(x=>x.phase=='main').map(x=>x.name).join(', '))}</p><div class="row"><button class="p" onclick="start(${i})">Start workout</button><button style="flex:0 0 90px" onclick="removeW(${i})">Delete</button></div></div></div>`}).join('')||'<p>No workouts yet. Add your plan or create one below.</p>';
  hero();photos();
