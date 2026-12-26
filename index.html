@@ -61,6 +61,7 @@ dialog[open]{animation:pop .25s ease-out}@keyframes pop{from{opacity:0;transform
 #frame{position:absolute;inset:18px 18px 110px;border:3px solid #7dffb2aa;border-radius:18px}
 #frame i{position:absolute;left:0;right:0;height:3px;background:#7dffb2;box-shadow:0 0 18px 6px #7dffb299;animation:scanline 2s ease-in-out infinite alternate}@keyframes scanline{from{top:4%}to{top:94%}}
 #result{position:absolute;left:10px;right:10px;bottom:10px;background:#100c24e0;color:#fff;border-radius:16px;padding:12px;text-align:center}#result b{display:block;font-size:1.15rem}#result span{display:inline-block;margin:6px 4px 0;padding:4px 12px;border-radius:20px;background:#ffffff22}
+.box .row button,.box input{margin-top:8px}.box input{text-align:center;font-size:1.3rem}
 </style></head><body>
 <h1>Pulse Coach</h1>
 
@@ -93,6 +94,7 @@ dialog[open]{animation:pop .25s ease-out}@keyframes pop{from{opacity:0;transform
 
 <section id="stats"><select id="range" onchange="render()"><option value="1">Today</option><option value="7" selected>This week</option><option value="30">This month</option></select>
 <button id="hbtn" onclick="Native.requestHealth()" hidden>Sync steps and calories</button><p id="hstat" class="mute"></p>
+<div class="card"><h2>Body weight</h2><div class="row"><input id="bw" type="number" inputmode="decimal" step="0.1" placeholder="kg"><button class="p" style="flex:0 0 90px" onclick="addWeight()">Add</button></div><div id="bwlist"></div></div>
 <div id="sum"></div><div class="card"><button class="p" onclick="coach()">Get AI suggestions</button><pre id="advice"></pre></div></section>
 
 <section id="set"><div class="card"><h2>Rest timer</h2><label class="switch">Use the app's rest timer<input type="checkbox" id="reston" onchange="db.restOn=this.checked;save()"></label>
@@ -256,28 +258,37 @@ function unlockAudio(){try{audio=audio||new AudioContext();audio.resume()}catch(
 function ring(){navigator.vibrate?.([300,150,300]);if(!audio)return;const t=audio.currentTime;
  [0,.25,.5,1,1.25,1.5].forEach(d=>{const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=1046;g.gain.setValueAtTime(.5,t+d);g.gain.exponentialRampToValueAtTime(.001,t+d+.2);o.connect(g).connect(audio.destination);o.start(t+d);o.stop(t+d+.22)})}
 function toggleTimer(){unlockAudio();const s=run.w.steps[run.i],running=isFinite(run.end);
- if(running){run.left=Math.max(0,run.end-Date.now());run.end=Infinity;tick(run.left)}else{run.end=Date.now()+(run.left||s.sec*1000);tick(run.end-Date.now())}
+ if(running){run.left=Math.max(0,run.end-Date.now());run.end=Infinity;tick(run.left)}else{run.end=Date.now()+(run.left||dur(s)*1000);tick(run.end-Date.now())}
  $('timerbtn').textContent=running?'Resume':'Pause'}
+const sided=s=>s.sec>0&&/each (side|leg|arm)/i.test(s.name);
+const dur=s=>sided(s)?Math.round(s.sec/2):s.sec;
+function adjustTime(n){const s=run.w.steps[run.i];if(isFinite(run.end))return warn('Pause the timer before changing the time.');
+ s.sec=Math.max(5,dur(s)+n)*(sided(s)?2:1);run.left=0;boxes(s);tick(dur(s)*1000);save()}
+function setLift(v){const s=run.w.steps[run.i];s.kg=Math.max(0,+v||0);save()}
 async function start(i){
  unlockAudio();
  if(run&&!await ask('Stop the current workout without saving?'))return;
  clearInterval(timer);run={w:db.w[i],i:0,began:Date.now(),hr:[]};$('player').hidden=false;show();
- timer=setInterval(()=>{const left=run.end-Date.now();if(!isFinite(left))return;if(left>0)return tick(left);ring();if(run.rest||db.auto)return nextStep();tick(0);run.end=Infinity;run.left=0;$('timerbtn').textContent='Start again'},500);
+ timer=setInterval(()=>{const left=run.end-Date.now();if(!isFinite(left))return;if(left>0)return tick(left);ring();
+  const s=run.w.steps[run.i];if(!run.rest&&sided(s)&&run.side==1){run.side=2;run.end=Infinity;run.left=0;boxes(s);return tick(dur(s)*1000)}
+  if(run.rest||db.auto)return nextStep();tick(0);run.end=Infinity;run.left=0;$('timerbtn').textContent='Start again'},500);
  N?N.keepAwake(true):navigator.wakeLock?.request('screen').then(l=>lock=l,()=>{});scrollTo(0,0)}
 const box=(v,l,cls='')=>`<div class="box ${cls}"><b>${esc(v)}</b><span>${l}</span></div>`;
 function tick(ms){const el=$('clock');if(!el)return;const t=isFinite(ms)?Math.ceil(ms/1000):0;el.textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0')}
 function boxes(s){
- if(s.sec){$('boxes').innerHTML='<div class="box wide time"><b id="clock"></b><span>Time left</span><button class="p" id="timerbtn" onclick="toggleTimer()">Start timer</button></div>';return}
+ if(s.sec){const part=sided(s)?`Side ${run.side} of 2 (${s.name.match(/each (\w+)/i)[1]})`:'Time left';
+  $('boxes').innerHTML=`<div class="box wide time"><b id="clock"></b><span>${part}</span><div class="row"><button onclick="adjustTime(-15)">−15 s</button><button onclick="adjustTime(15)">+15 s</button></div><button class="p" id="timerbtn" onclick="toggleTimer()">Start timer</button></div>`;return}
  const m=s.reps.match(/^(\d+) × ([\d–]+)( s)?( each \w+)?, rest (.+)$/);
- $('boxes').innerHTML=m?box(m[1],'Sets')+box(m[2],(m[3]?'Seconds':'Reps')+(m[4]||''))+box(m[5].replace(/ s$/,''),'Rest, seconds'):box(s.reps,'Target','wide')}
-function show(){const s=run.w.steps[run.i];run.rest=false;$('adjust').hidden=true;$('nextbtn').textContent='Next exercise';run.end=Infinity;run.left=0;$('pname').textContent=s.name;animate('stage',s.q||s.name);boxes(s);document.querySelectorAll('#phases span').forEach(e=>e.classList.toggle('on',e.dataset.p==s.phase));$('pcount').textContent=`Exercise ${run.i+1} of ${run.w.steps.length}`;$('prog').firstChild.style.width=(run.i+1)/run.w.steps.length*100+'%';$('player').scrollTop=0;tick(s.sec*1000)}
+ $('boxes').innerHTML=m?box(m[1],'Sets')+box(m[2],(m[3]?'Seconds':'Reps')+(m[4]||''))+box(m[5].replace(/ s$/,''),'Rest, seconds'):box(s.reps,'Target','wide');
+ if(s.phase=='main')$('boxes').insertAdjacentHTML('beforeend',`<label class="box wide">Weight used (kg)<input type="number" inputmode="decimal" min="0" step="0.5" value="${+s.kg||''}" onchange="setLift(this.value)"></label>`)}
+function show(){const s=run.w.steps[run.i];run.rest=false;run.side=1;$('adjust').hidden=true;$('nextbtn').textContent='Next exercise';run.end=Infinity;run.left=0;$('pname').textContent=s.name;animate('stage',s.q||s.name);$('pname').textContent=s.name.replace(/, \d+ s each \w+/,'');boxes(s);document.querySelectorAll('#phases span').forEach(e=>e.classList.toggle('on',e.dataset.p==s.phase));$('pcount').textContent=`Exercise ${run.i+1} of ${run.w.steps.length}`;$('prog').firstChild.style.width=(run.i+1)/run.w.steps.length*100+'%';$('player').scrollTop=0;tick(dur(s)*1000)}
 function nextStep(){if(!run)return;if(run.rest)return show();const was=run.w.steps[run.i].phase;if(++run.i>=run.w.steps.length)return finish();
  const next=run.w.steps[run.i],sec=next.phase!='main'?0:was=='warmup'?db.restW:was=='main'?db.restM:0;db.restOn&&sec>0?rest(sec):show()}
 function rest(sec){const s=run.w.steps[run.i];run.rest=true;run.end=Date.now()+sec*1000;$('pname').textContent='Rest';animate('stage',s.q||s.name);
  $('boxes').innerHTML='<div class="box wide time"><b id="clock"></b><span>Up next: '+esc(s.name)+'</span></div>';$('adjust').hidden=false;$('nextbtn').textContent='Skip rest';$('player').scrollTop=0;tick(sec*1000)}
 function addRest(n){if(!run?.rest)return;run.end=Math.max(Date.now()+1000,run.end+n*1000);tick(run.end-Date.now())}
 function finish(){if(!run)return;clearInterval(timer);lock?.release();N?.keepAwake(false);const h=run.hr;
- db.log.push({t:Date.now(),name:run.w.name,min:Math.round((Date.now()-run.began)/6000)/10,avg:h.length?Math.round(h.reduce((a,b)=>a+b)/h.length):0,max:h.reduce((a,b)=>Math.max(a,b),0)});
+ db.log.push({t:Date.now(),name:run.w.name,min:Math.round((Date.now()-run.began)/6000)/10,avg:h.length?Math.round(h.reduce((a,b)=>a+b)/h.length):0,max:h.reduce((a,b)=>Math.max(a,b),0),lifts:run.w.steps.slice(0,run.i+1).filter(s=>s.phase=='main'&&s.kg).map(s=>({name:s.name,kg:s.kg}))});
  run=null;$('player').hidden=true;save();done('Great work!','Your workout is saved.')}
 
 window.onHR=bpm=>{$('bpm').textContent=bpm;$('status').textContent='Heart rate: '+bpm+' bpm';$('pstatus').textContent='bpm, live';if(run)run.hr.push(bpm)};
@@ -339,8 +350,14 @@ async function toggleCam(){
 ['fname','fkcal','fpro'].forEach(i=>$(i).addEventListener('focus',()=>stream&&stopCam('Camera stopped so you can edit.')));
 document.addEventListener('visibilitychange',()=>document.hidden&&stopCam());
 function saveFood(){if(!$('fname').value)return warn('Enter a meal name.');stopCam();db.f.push({t:Date.now(),name:$('fname').value,kcal:+$('fkcal').value,p:+$('fpro').value});done('Meal saved');['fname','fkcal','fpro','photo'].forEach(i=>$(i).value='');save()}
+function addWeight(){const kg=+$('bw').value;if(!(kg>0))return warn('Enter your weight in kg.');
+ const today=dkey(new Date());db.bw=(db.bw||[]).filter(x=>dkey(new Date(x.t))!=today);db.bw.push({t:Date.now(),kg});$('bw').value='';save();done('Weight saved')}
+async function removeWeight(){if(await ask('Delete the latest weight entry?')){db.bw.pop();save()}}
+function weights(){const w=(db.bw||[]).slice(-14);if(!w.length)return '<p class="mute">No entries yet.</p>';
+ const v=w.map(x=>x.kg),lo=Math.min(...v)-1,hi=Math.max(...v)+1,pt=(x,i)=>[w.length>1?10+i*300/(w.length-1):160,90-(x.kg-lo)/(hi-lo)*80],change=Math.round((v.at(-1)-v[0])*10)/10;
+ return `<p><b>${v.at(-1)} kg</b> <span class="mute">${w.length>1?(change>0?'+':'')+change+' kg since '+new Date(w[0].t).toLocaleDateString():''}</span></p><svg class="chart" viewBox="0 0 320 100"><polyline points="${w.map(pt).join(' ')}" fill="none" stroke="var(--pri)" stroke-width="3"/>${w.map((x,i)=>`<circle cx="${pt(x,i)[0]}" cy="${pt(x,i)[1]}" r="4" fill="var(--pri)"/>`).join('')}</svg><button onclick="removeWeight()">Delete latest entry</button>`}
 async function coach(){$('advice').textContent='Thinking…';
- try{const t=Date.now()-30*864e5;$('advice').textContent=await ai([{text:'Review my last 30 days of workouts, meals, steps and calories burned, then give 3 short, safe suggestions in plain text. Logs may be incomplete. '+JSON.stringify({workouts:db.log.filter(x=>x.t>t),meals:db.f.filter(x=>x.t>t),health:db.health})}])}catch(e){$('advice').textContent=e.message}}
+ try{const t=Date.now()-30*864e5;$('advice').textContent=await ai([{text:'Review my last 30 days of workouts, meals, steps and calories burned, then give 3 short, safe suggestions in plain text. Logs may be incomplete. '+JSON.stringify({workouts:db.log.filter(x=>x.t>t),meals:db.f.filter(x=>x.t>t),health:db.health,bodyWeight:(db.bw||[]).slice(-30)})}])}catch(e){$('advice').textContent=e.message}}
 
 const dkey=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 function chart(title,days,vals){const max=Math.max(1,...vals),w=320/days.length,every=days.length>10?5:1;
@@ -354,7 +371,7 @@ function stats(){const r=+$('range').value,now=new Date();now.setHours(0,0,0,0);
  const L=db.log.filter(x=>keys.includes(dkey(new Date(x.t))));
  return `<div class="tiles">${tile('steps',sum(st),'steps')}${tile('fire',sum(bu),'kcal burned')}${tile('train',sum(mins),'workout minutes')}${tile('food',sum(kc),'kcal eaten')}</div><p>${sum(pr)} g protein logged</p>`+
  (count>1?chart('Workout minutes',days,mins)+chart('Steps',days,st)+chart('Calories burned',days,bu)+chart('Calories eaten',days,kc)+chart('Protein (g)',days,pr):'')+
- L.map(x=>`<div class="card">${esc(x.name)}<br><span class="mute">${new Date(x.t).toLocaleDateString()}, ${x.min} min${x.avg?`, average ${x.avg} and max ${x.max} bpm`:''}</span><button onclick="removeLog(${+x.t})">Delete this record</button></div>`).join('')}
+ L.map(x=>`<div class="card">${esc(x.name)}<br><span class="mute">${new Date(x.t).toLocaleDateString()}, ${x.min} min${x.avg?`, average ${x.avg} and max ${x.max} bpm`:''}</span>${(x.lifts||[]).map(l=>`<br><span class="mute">${esc(l.name)}: ${+l.kg} kg</span>`).join('')}<button onclick="removeLog(${+x.t})">Delete this record</button></div>`).join('')}
 function render(){
  $('list').innerHTML=db.w.map((w,i)=>{const m=w.steps.find(x=>x.phase=='main')||w.steps[0];return `<div class="card work"><div class="photo" data-q="${esc(m.q||m.name)}"><h2>${esc(w.name)}</h2></div><div class="body"><p class="mute">${w.steps.length} exercises: ${esc(w.steps.filter(x=>x.phase=='main').map(x=>x.name).join(', '))}</p><div class="row"><button class="p" onclick="start(${i})">Start workout</button><button style="flex:0 0 90px" onclick="removeW(${i})">Delete</button></div></div></div>`}).join('')||'<p>No workouts yet. Add your plan or create one below.</p>';
  hero();photos();
@@ -362,7 +379,7 @@ function render(){
  $('planbtn').hidden=db.w.some(w=>w.name.startsWith('Monday: '));
  $('slist').innerHTML=db.s.map(s=>`<div class="card">${esc(s.w)}<br><span class="mute">${new Date(s.d).toLocaleString()} ${s.rr?'(weekly)':''}</span></div>`).join('');
  $('flist').innerHTML=db.f.slice(-10).reverse().map(f=>`<div class="card">${esc(f.name)}<br><span class="mute">${+f.kcal} kcal, ${+f.p} g protein</span></div>`).join('');
- $('sum').innerHTML=stats()}
+ $('sum').innerHTML=stats();$('bwlist').innerHTML=weights()}
 render();
 if(!N&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
