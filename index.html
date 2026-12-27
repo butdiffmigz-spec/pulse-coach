@@ -125,7 +125,7 @@ nav button span,nav button.on span{display:inline}nav button.on{color:var(--pri)
 <header><div><span id="hello"></span><h1>Pulse Coach</h1></div><button id="mode"></button></header>
 
 <section id="train" class="on">
-<div class="week" id="week"></div><div id="hero"></div><div class="cats" id="cats"></div><div id="list"></div><div class="card" id="protein"></div><div class="card" id="streak"></div>
+<button onclick="connect()" id="cbtn"></button><p id="status" class="mute">Turn on Heart Rate Push on your Bip 6 first.</p><div class="week" id="week"></div><div id="hero"></div><div class="cats" id="cats"></div><div id="list"></div><div class="card" id="protein"></div><div class="card" id="streak"></div>
 <div id="player" hidden>
 <div id="prog"><i></i></div><p class="mute" id="pcount"></p>
 <div id="phases"><span data-p="warmup">Warm-up</span><span data-p="main">Main</span><span data-p="cooldown">Cooldown</span></div>
@@ -133,7 +133,7 @@ nav button span,nav button.on span{display:inline}nav button.on{color:var(--pri)
 <div id="boxes"></div><div class="row" id="adjust" hidden><button onclick="addRest(-15)">−15 s</button><button onclick="addRest(15)">+15 s</button></div>
 <button id="heart" onclick="connect()"><svg class="i" viewBox="0 0 24 24"><path d="M12 20S3 14 3 8.500C3 4 9 3 12 7c3-4 9-3 9 1.500C21 14 12 20 12 20z"/></svg><b id="bpm">--</b><span id="pstatus">Tap to connect watch</span></button>
 <div class="row actions"><button onclick="finish()">Finish</button><button id="nextbtn" class="p" style="flex:2" onclick="nextStep()">Next exercise</button></div></div>
-<button onclick="connect()" id="cbtn"></button><p id="status" class="mute">Turn on Heart Rate Push on your Bip 6 first.</p>
+
 <button class="p" id="planbtn" onclick="loadPlan()">Add my 3-day plan</button>
 <details class="card"><summary>Create your own workout</summary><input id="wname" placeholder="Workout name">
 <div class="row"><select id="phase"><option value="warmup">Warm-up</option><option value="main" selected>Main</option><option value="cooldown">Cooldown</option></select><input id="secs" type="number" value="45" min="5" aria-label="Seconds"></div>
@@ -158,7 +158,7 @@ nav button span,nav button.on span{display:inline}nav button.on{color:var(--pri)
 <div id="gauge"></div><div class="card"><h2>Body weight</h2><div class="row"><input id="bw" type="number" inputmode="decimal" step="0.1" placeholder="kg"><button class="p" style="flex:0 0 90px" onclick="addWeight()">Add</button></div><div id="bwlist"></div></div>
 <div id="sum"></div><div class="card"><button class="p" onclick="coach()">Get AI suggestions</button><pre id="advice"></pre></div></section>
 
-<section id="set"><div class="card"><h2>Weekly goal</h2><label>Workouts per week<input id="goal" type="number" min="1" max="7"></label><button class="p" onclick="db.goal=Math.min(7,Math.max(1,Math.round(+$('goal').value)||3));save();done('Goal saved')">Save goal</button></div>
+<section id="set"><div class="card" id="hperm" hidden><h2>Health Connect</h2><button onclick="Native.requestHealth()">Manage health access</button></div><div class="card"><h2>Weekly goal</h2><label>Workouts per week<input id="goal" type="number" min="1" max="7"></label><button class="p" onclick="db.goal=Math.min(7,Math.max(1,Math.round(+$('goal').value)||3));save();done('Goal saved')">Save goal</button></div>
 <div class="card"><h2>Backup</h2><button class="p" onclick="backup()">Back up my data</button><label class="mute">Restore from a backup file<input type="file" id="restore" accept=".json,application/json" onchange="restore()"></label><p class="mute">Your API key is not included.</p></div><div class="card"><h2>Rest timer</h2><label class="switch">Use the app's rest timer<input type="checkbox" id="reston" onchange="db.restOn=this.checked;save()"></label>
 <label class="switch">Go to next exercise automatically<input type="checkbox" id="auto" onchange="db.auto=this.checked;save()"></label><label>After warm-up (seconds)<input id="restw" type="number" min="0" step="15"></label><label>Between main exercises (seconds)<input id="restm" type="number" min="0" step="15"></label>
 <p class="mute">Set 0 to turn a rest off.</p><button class="p" onclick="db.restW=Math.max(0,Math.round(+restw.value||0));db.restM=Math.max(0,Math.round(+restm.value||0));save();done('Rest times saved')">Save rest times</button></div><div class="card"><h2>Gemini API key</h2><input id="key" type="password" placeholder="Paste key from Google AI Studio">
@@ -203,11 +203,14 @@ const M={
  'Plank':['38,134 60,144 118,158 60,184 34,186 66,184 40,186 150,172 178,186 150,174 182,186','38,138 60,148 118,162 60,184 34,186 66,184 40,186 150,174 178,186 150,176 182,186'],
  'Crunch':['36,176 56,176 108,184 52,160 34,164 60,162 42,166 138,146 156,186 142,148 162,186','62,132 72,148 108,184 90,142 70,128 96,146 76,132 138,146 156,186 142,148 162,186'],
  'Running':['108,32 104,52 96,110 80,70 92,92 124,76 142,62 130,128 116,170 80,146 46,158','108,32 104,52 96,110 124,76 142,62 80,70 92,92 80,146 46,158 130,128 116,170'],
+ 'Cobra pose':['36,168 56,172 112,178 68,186 46,186 72,186 50,186 146,182 182,186 148,184 184,186','46,104 58,124 108,176 60,156 56,186 66,156 62,186 146,182 182,186 148,184 184,186'],
+ 'Lat stretch':['100,32 100,52 100,112 80,30 92,6 120,30 108,6 88,150 84,190 112,150 116,190','138,42 122,58 96,112 120,26 148,14 150,38 166,22 88,150 84,190 110,150 116,190'],
+ 'Figure-4 stretch':['36,176 56,176 108,182 92,160 122,152 96,168 128,156 134,132 160,184 104,140 142,140','36,176 56,176 108,180 82,162 108,144 88,168 116,148 112,128 150,150 90,134 122,124'],
  'Walking':['100,32 100,52 100,112 84,80 80,110 118,78 128,104 112,150 126,188 92,152 76,188','100,32 100,52 100,112 118,78 128,104 84,80 80,110 92,152 76,188 112,150 126,188'],
  'Deep breathing':[stand,'100,28 100,48 100,112 62,62 44,40 138,62 156,40 88,150 84,190 112,150 116,190'],
  'Hamstring stretch':[stand,'124,128 112,116 90,104 122,148 122,176 116,148 114,178 92,148 90,190 104,148 104,190']};
-function match(n){n=n.toLowerCase().trim().replace(/-/g,' ').replace(/([^s])s$/,'$1');
- const alias={'slow walking':'Walking','walking':'Walking','deep breathing':'Deep breathing','jumping jack':'Jumping jacks','arm circle':'Arm circles','squat':'Squat','lunge':'Lunge','bicep curl':'Bicep curl','shoulder press':'Shoulder press','push up':'Push up','pushup':'Push up','plank':'Plank','crunch':'Crunch','running':'Running','run':'Running','jog':'Running','hamstring stretch':'Hamstring stretch'};
+function match(n){n=n.toLowerCase().split(',')[0].trim().replace(/-/g,' ').replace(/([^s])s$/,'$1');
+ const alias={'cobra pose':'Cobra pose','lat stretch':'Lat stretch','figure 4 glute stretch':'Figure-4 stretch','slow walking':'Walking','walking':'Walking','deep breathing':'Deep breathing','jumping jack':'Jumping jacks','arm circle':'Arm circles','squat':'Squat','lunge':'Lunge','bicep curl':'Bicep curl','shoulder press':'Shoulder press','push up':'Push up','pushup':'Push up','plank':'Plank','crunch':'Crunch','running':'Running','run':'Running','jog':'Running','hamstring stretch':'Hamstring stretch'};
  return alias[n]||null}
 const DB='https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/';
 let library;
@@ -235,7 +238,7 @@ function animate(id,name){
  if(!key){delete stages[id];online(id,name);return}
  delete el.dataset.want;
  el.innerHTML='<svg viewBox="0 -10 200 212" role="img"></svg>';el.firstChild.setAttribute('aria-label',name);
- stages[id]={a:P(M[key][0]),b:P(M[key][1]),bell:M[key][2],speed:key=='Running'?600:key=='Plank'?3000:key=='Deep breathing'?5000:1800}}
+ stages[id]={a:P(M[key][0]),b:P(M[key][1]),bell:M[key][2],speed:/Cobra|Lat|Figure/.test(key)?4000:key=='Running'?600:key=='Plank'?3000:key=='Deep breathing'?5000:1800}}
 function body(j,bell){
  const [h,n,hp,e1,w1,e2,w2,k1,f1,k2,f2]=j,L=(p,c,w)=>`<polyline points="${p.map(q=>q.join()).join(' ')}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
  const mid=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],skin='#e8ad83',db=w=>L([[w[0]-10,w[1]],[w[0]+10,w[1]]],'#777',4)+L([[w[0]-11,w[1]-7],[w[0]-11,w[1]+7]],'#222',6)+L([[w[0]+11,w[1]-7],[w[0]+11,w[1]+7]],'#222',6);
@@ -337,7 +340,7 @@ async function start(i){
 const box=(v,l,cls='')=>`<div class="box ${cls}"><b>${esc(v)}</b><span>${l}</span></div>`;
 function tick(ms){const el=$('clock');if(!el)return;const t=isFinite(ms)?Math.ceil(ms/1000):0;el.textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0')}
 function boxes(s){
- if(s.sec){const part=sided(s)?`Side ${run.side} of 2 (${s.name.match(/each (\w+)/i)[1]})`:'Time left';
+ if(s.sec){const part=sided(s)?`Side ${run.side} of 2`:'Time left';
   $('boxes').innerHTML=`<div class="box wide time"><b id="clock"></b><span>${part}</span><div class="row"><button onclick="adjustTime(-15)">−15 s</button><button onclick="adjustTime(15)">+15 s</button></div><button class="p" id="timerbtn" onclick="toggleTimer()">Start timer</button></div>`;return}
  const m=s.reps.match(/^(\d+) × ([\d–]+)( s)?( each \w+)?, rest (.+)$/);
  $('boxes').innerHTML=m?box(m[1],'Sets')+box(m[2],(m[3]?'Seconds':'Reps')+(m[4]||'')):box(s.reps,'Target','wide');}
@@ -351,8 +354,9 @@ function finish(){if(!run)return;const reached=run.w.steps.slice(0,run.i+1);clea
  db.log.push({t:Date.now(),name:run.w.name,min:Math.round((Date.now()-run.began)/6000)/10,avg:h.length?Math.round(h.reduce((a,b)=>a+b)/h.length):0,max:h.reduce((a,b)=>Math.max(a,b),0)});
  run=null;$('player').hidden=true;save();summary(db.log.at(-1),reached)}
 
-window.onHR=bpm=>{$('bpm').textContent=bpm;$('status').textContent='Heart rate: '+bpm+' bpm';$('pstatus').textContent='bpm, live';if(run)run.hr.push(bpm)};
-window.onWatch=m=>{$('status').textContent=$('pstatus').textContent=m};
+window.onHR=bpm=>{watchUI(true);$('bpm').textContent=bpm;$('status').textContent='Heart rate: '+bpm+' bpm';$('pstatus').textContent='bpm, live';if(run)run.hr.push(bpm)};
+function watchUI(on){$('cbtn').hidden=$('status').hidden=on}
+window.onWatch=m=>{if(m=='Watch connected')watchUI(true);else if(/disconnected|Not connected|not found/i.test(m))watchUI(false);$('status').textContent=$('pstatus').textContent=m};
 async function connect(){
  if(N)return N.connectWatch();
  if(!navigator.bluetooth)return onWatch('Open this app in Chrome on Android.');
@@ -363,8 +367,11 @@ async function connect(){
   d.addEventListener('gattserverdisconnected',()=>{$('bpm').textContent='--';onWatch('Watch disconnected')})
  }catch(e){onWatch('Not connected: '+e.message)}}
 
-window.onHealth=(json,msg)=>{if(json){Object.assign(db.health,JSON.parse(json));save()}$('hstat').textContent=msg};
-if(N){$('hbtn').hidden=false;N.readHealth()}else $('hstat').textContent='Steps and calories burned need the Android app.';
+window.onHealth=(json,msg)=>{if(json){const before=JSON.stringify(db.health);Object.assign(db.health,JSON.parse(json));$('hbtn').hidden=true;msg='Synced automatically at '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+  if(JSON.stringify(db.health)!==before){try{localStorage.pulse=JSON.stringify(db)}catch(e){}hero();$('sum').innerHTML=stats()}}else $('hbtn').hidden=false;$('hstat').textContent=msg};
+window.autoSync=()=>{if(N&&!document.hidden)N.readHealth()};
+setInterval(autoSync,60000);document.addEventListener('visibilitychange',autoSync);
+if(N){$('hperm').hidden=false;N.readHealth()}else $('hstat').textContent='Steps and calories burned need the Android app.';
 
 function addS(){const w=$('sw').value,d=$('sd').value;if(!w||!d)return warn('Save a workout first, then pick a date and time.');
  const at=new Date(d),weekly=!!$('sr').value;
